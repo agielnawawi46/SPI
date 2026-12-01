@@ -17,14 +17,16 @@ use Spatie\Permission\Models\Role;
 class ProfileCompletionController extends Controller
 {
     /**
-     * Roles selectable during self-onboarding (excludes 'admin' unless the user already holds it).
+     * Roles selectable during self-onboarding.
+     * Privileged roles (kspi, auditor, direktur, komisaris, admin) are locked to pre-provisioned admins/users only.
      */
     protected function getSelectableRoles(User $user): Collection
     {
-        $orderedNames = ['manager', 'asman', 'staff', 'kspi', 'auditor', 'direktur', 'komisaris'];
-
-        if ($user->hasRole('admin')) {
-            $orderedNames[] = 'admin';
+        if ($user->hasAnyRole(User::PRIVILEGED_ROLES)) {
+            $assignedRole = $user->roles->first()?->name;
+            $orderedNames = $assignedRole ? [$assignedRole] : [];
+        } else {
+            $orderedNames = User::SELF_SELECTABLE_ROLES;
         }
 
         $rolesByName = Role::whereIn('name', $orderedNames)->get()->keyBy('name');
@@ -48,16 +50,18 @@ class ProfileCompletionController extends Controller
         }
 
         $roles = $this->getSelectableRoles($user);
-        $departments = Department::getStructuredForSelector();
+        $departments = Department::getStructuredForSelector()
+            ->reject(fn ($dept) => in_array($dept['level'], ['kspi', 'auditor'], true))
+            ->values();
         $lainDeptId = Department::where('code', 'LAIN')->first()?->id ?? 8;
+        $isRoleLocked = $user->hasAnyRole(User::PRIVILEGED_ROLES);
 
-        // Only pre-select existing role if the user was pre-configured with a department or executive/admin role.
-        // Brand-new self-registered users start with an empty role so they choose Role first, then Bidang.
-        $initialRole = (!empty($user->department_id) || $user->hasAnyRole(['direktur', 'komisaris', 'admin']))
+        // Pre-select existing role if pre-configured by Admin with a privileged role or department
+        $initialRole = ($isRoleLocked || !empty($user->department_id))
             ? ($user->roles->first()?->name ?? '')
             : '';
 
-        return view('auth.complete-profile', compact('user', 'roles', 'departments', 'initialRole', 'lainDeptId'));
+        return view('auth.complete-profile', compact('user', 'roles', 'departments', 'initialRole', 'lainDeptId', 'isRoleLocked'));
     }
 
     /**
@@ -69,7 +73,7 @@ class ProfileCompletionController extends Controller
 
         $allowedRoleNames = $this->getSelectableRoles($user)->pluck('name')->all();
         $selectedRole = strtolower(trim((string) $request->input('role', '')));
-        $isStandaloneRole = in_array($selectedRole, ['direktur', 'komisaris'], true);
+        $isAutoOrStandaloneDept = in_array($selectedRole, User::STANDALONE_OR_AUTO_DEPT_ROLES, true);
         $lainDept = Department::where('code', 'LAIN')->first();
 
         $rules = [
@@ -84,15 +88,18 @@ class ProfileCompletionController extends Controller
                 'string',
                 Rule::in($allowedRoleNames),
             ],
-            'department_id' => $isStandaloneRole
+            'department_id' => $isAutoOrStandaloneDept
                 ? ['nullable']
-                : ['required', 'exists:departments,id'],
+                : [
+                    'required',
+                    Rule::exists('departments', 'id')->where(fn ($q) => $q->whereNotIn('level', ['kspi', 'auditor'])),
+                ],
             'custom_department' => [
                 'nullable',
                 'string',
                 'max:255',
                 Rule::requiredIf(
-                    fn () => !$isStandaloneRole
+                    fn () => !$isAutoOrStandaloneDept
                         && $lainDept
                         && (string) $request->input('department_id') === (string) $lainDept->id
                 ),
@@ -108,28 +115,17 @@ class ProfileCompletionController extends Controller
             'nip.required'               => 'Nomor Induk Pegawai (NIP) wajib diisi.',
             'nip.unique'                 => 'NIP tersebut sudah digunakan oleh pengguna lain.',
             'role.required'              => 'Silakan pilih Role / Peran Anda terlebih dahulu.',
-            'role.in'                    => 'Role yang dipilih tidak valid.',
+            'role.in'                    => 'Role yang dipilih tidak valid atau memerlukan penetapan Administrator.',
             'department_id.required'     => 'Silakan pilih Bidang / Departemen sesuai Role Anda.',
             'department_id.exists'       => 'Bidang / Departemen yang dipilih tidak valid.',
             'custom_department.required' => 'Silakan masukkan nama bidang / unit kerja baru.',
         ]);
 
-        $departmentId = $isStandaloneRole ? null : ($validated['department_id'] ?? null);
-
-        if (!$isStandaloneRole && $lainDept && (string) $departmentId === (string) $lainDept->id && $request->filled('custom_department')) {
-            $customDeptName = trim($validated['custom_department']);
-            $code = strtoupper(substr(preg_replace('/[^A-Za-z0-9]/', '', $customDeptName), 0, 4));
-            if (empty($code)) {
-                $code = 'CUST';
-            }
-
-            $roleLevel = in_array($validated['role'], ['manager', 'asman', 'staff'], true) ? $validated['role'] : 'staff';
-            $newDept = Department::firstOrCreate(
-                ['name' => $customDeptName],
-                ['code' => $code, 'description' => $customDeptName, 'level' => $roleLevel, 'is_active' => true]
-            );
-            $departmentId = $newDept->id;
-        }
+        $departmentId = User::resolveOrCreateDepartment(
+            $validated['role'],
+            $validated['department_id'] ?? null,
+            $validated['custom_department'] ?? null
+        );
 
         DB::transaction(function () use ($user, $validated, $departmentId) {
             $user->update([

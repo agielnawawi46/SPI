@@ -65,23 +65,13 @@ class UserController extends Controller
 
         $validated = $request->validate($rules);
 
-        $lainDept = Department::where('code', 'LAIN')->first();
-        if ($lainDept && $request->department_id == $lainDept->id && $request->filled('custom_department')) {
-            $customDeptName = $request->custom_department;
-            $code = strtoupper(substr(preg_replace('/[^A-Za-z0-9]/', '', $customDeptName), 0, 4));
-            if (empty($code)) $code = 'CUST';
-            
-            $roleLevel = in_array($request->role, ['manager', 'asman', 'staff']) ? $request->role : 'staff';
-            $newDept = Department::firstOrCreate(
-                ['name' => $customDeptName],
-                ['code' => $code, 'description' => $customDeptName, 'level' => $roleLevel, 'is_active' => true]
-            );
-            $validated['department_id'] = $newDept->id;
-        }
-
         DB::transaction(function () use ($validated) {
             $role = $validated['role'];
-            $departmentId = in_array($role, ['direktur', 'komisaris']) ? null : ($validated['department_id'] ?? null);
+            $departmentId = User::resolveOrCreateDepartment(
+                $role,
+                $validated['department_id'] ?? null,
+                $validated['custom_department'] ?? null
+            );
 
             $passwordHash = !empty($validated['password'])
                 ? Hash::make($validated['password'])
@@ -124,20 +114,6 @@ class UserController extends Controller
             'is_active'     => 'boolean',
         ]);
 
-        $lainDept = Department::where('code', 'LAIN')->first();
-        if ($lainDept && $request->department_id == $lainDept->id && $request->filled('custom_department')) {
-            $customDeptName = $request->custom_department;
-            $code = strtoupper(substr(preg_replace('/[^A-Za-z0-9]/', '', $customDeptName), 0, 4));
-            if (empty($code)) $code = 'CUST';
-            
-            $roleLevel = in_array($request->role, ['manager', 'asman', 'staff']) ? $request->role : 'staff';
-            $newDept = Department::firstOrCreate(
-                ['name' => $customDeptName],
-                ['code' => $code, 'description' => $customDeptName, 'level' => $roleLevel, 'is_active' => true]
-            );
-            $validated['department_id'] = $newDept->id;
-        }
-
         // Safeguard for permanent super admin
         if ($user->email === 'it.infra@peb.co.id') {
             if (!$request->has('is_active')) {
@@ -150,7 +126,11 @@ class UserController extends Controller
 
         DB::transaction(function () use ($request, $validated, $user) {
             $role = $validated['role'];
-            $departmentId = in_array($role, ['direktur', 'komisaris']) ? null : ($validated['department_id'] ?? null);
+            $departmentId = User::resolveOrCreateDepartment(
+                $role,
+                $validated['department_id'] ?? null,
+                $validated['custom_department'] ?? null
+            );
 
             $updateData = [
                 'name'          => $validated['name'],
@@ -248,14 +228,12 @@ class UserController extends Controller
                     }
 
                     // Validate department requirement for auditee roles
-                    if (in_array($roleName, ['manager', 'asman', 'staff']) && !$departmentId) {
+                    if (in_array($roleName, User::SELF_SELECTABLE_ROLES, true) && !$departmentId) {
                         throw new \Exception("Role '$roleName' wajib menyertakan department_code yang valid.");
                     }
 
-                    // Direktur and Komisaris stand alone without department
-                    if (in_array($roleName, ['direktur', 'komisaris'])) {
-                        $departmentId = null;
-                    }
+                    // Resolve automatic department for SPI (kspi/auditor) and standalone roles (direktur/komisaris/admin)
+                    $departmentId = User::resolveDepartmentForRole($roleName, $departmentId);
 
                     // Create or update user by email (keep existing password or generate random if empty)
                     $existingUser = User::where('email', trim($row['email']))->first();

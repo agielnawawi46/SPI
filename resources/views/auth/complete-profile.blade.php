@@ -135,19 +135,36 @@
                                 'admin'     => 'Admin (Administrator Sistem)',
                             ];
                         @endphp
-                        <select name="role"
-                                id="role"
-                                x-model="selectedRole"
-                                required
-                                class="form-select @error('role') !border-red-500 @enderror"
-                                :class="{ '!border-amber-500 ring-2 ring-amber-500/20': roleHighlight }">
-                            <option value="">-- Pilih Role Pengguna --</option>
-                            @foreach($roles as $role)
-                                <option value="{{ $role->name }}">
-                                    {{ $roleLabels[$role->name] ?? ucfirst(str_replace('_', ' ', $role->name)) }}
-                                </option>
-                            @endforeach
-                        </select>
+
+                        @if($isRoleLocked)
+                            <input type="hidden" name="role" value="{{ $initialRole }}">
+                            <div class="form-input flex items-center justify-between min-h-[44px] bg-primary-50/40 border-primary-200 select-none">
+                                <span class="text-sm font-semibold text-charcoal">
+                                    {{ $roleLabels[$initialRole] ?? ucfirst(str_replace('_', ' ', $initialRole)) }}
+                                </span>
+                                <span class="text-[10px] font-bold uppercase bg-primary-100 text-primary-700 px-2 py-0.5 rounded border border-primary-200 flex-shrink-0">
+                                    Ditetapkan Admin
+                                </span>
+                            </div>
+                        @else
+                            <select name="role"
+                                    id="role"
+                                    x-model="selectedRole"
+                                    required
+                                    class="form-select @error('role') !border-red-500 @enderror"
+                                    :class="{ '!border-amber-500 ring-2 ring-amber-500/20': roleHighlight }">
+                                <option value="">-- Pilih Role Pengguna --</option>
+                                @foreach($roles as $role)
+                                    <option value="{{ $role->name }}">
+                                        {{ $roleLabels[$role->name] ?? ucfirst(str_replace('_', ' ', $role->name)) }}
+                                    </option>
+                                @endforeach
+                            </select>
+                            <p class="mt-1.5 text-[11px] text-charcoal-muted">
+                                Peran internal SPI (KSPI/Auditor), Direksi, Komisaris, dan Admin ditetapkan langsung oleh Administrator SPI.
+                            </p>
+                        @endif
+
                         @error('role')
                             <p class="form-error">{{ $message }}</p>
                         @enderror
@@ -167,13 +184,14 @@
 
                         <input type="hidden" name="department_id" :value="isStandaloneRole ? '' : selectedDept">
 
-                        {{-- State 0: Standalone Role (Direktur / Komisaris) --}}
+                        {{-- State 0: Auto / Standalone Role (SPI, Admin, Direktur, Komisaris) --}}
                         <template x-if="isStandaloneRole">
                             <div class="form-input flex items-center justify-between min-h-[44px] bg-surface-50 border-surface-200 cursor-not-allowed select-none">
-                                <span class="text-xs font-medium text-charcoal-muted">Berdiri Sendiri (Tanpa Bidang)</span>
-                                <span class="text-[10px] font-semibold uppercase bg-surface-200/80 text-charcoal-muted px-2 py-0.5 rounded">
-                                    Berdiri Sendiri
-                                </span>
+                                <div class="min-w-0 pr-2">
+                                    <span class="text-xs font-semibold text-charcoal block truncate" x-text="standaloneTitle"></span>
+                                    <span class="text-[11px] text-charcoal-muted block truncate" x-text="standaloneSubtitle"></span>
+                                </div>
+                                <span class="text-[10px] font-semibold uppercase bg-surface-200/80 text-charcoal-muted px-2 py-0.5 rounded flex-shrink-0" x-text="standaloneBadge"></span>
                             </div>
                         </template>
 
@@ -326,7 +344,7 @@
                         </label>
                     </div>
 
-                    <div x-show="showAllDepartments || ['admin', 'direktur', 'komisaris'].includes(selectedRole?.toLowerCase())" class="flex items-center gap-1.5 overflow-x-auto pb-0.5 text-xs">
+                    <div x-show="showAllDepartments" class="flex items-center gap-1.5 overflow-x-auto pb-0.5 text-xs">
                         <button type="button" @click="setLevelTab('all')"
                                 :class="activeLevelTab === 'all' ? 'bg-primary-600 text-white font-semibold' : 'bg-white text-charcoal hover:bg-surface-100 border border-surface-200'"
                                 class="px-2.5 py-1 rounded-full transition-all cursor-pointer whitespace-nowrap">
@@ -346,11 +364,6 @@
                                 :class="activeLevelTab === 'staff' ? 'bg-sky-600 text-white font-semibold' : 'bg-white text-charcoal hover:bg-surface-100 border border-surface-200'"
                                 class="px-2.5 py-1 rounded-full transition-all cursor-pointer whitespace-nowrap">
                             Staff (<span x-text="countByLevel('staff')"></span>)
-                        </button>
-                        <button type="button" @click="setLevelTab('spi')"
-                                :class="activeLevelTab === 'spi' ? 'bg-emerald-600 text-white font-semibold' : 'bg-white text-charcoal hover:bg-surface-100 border border-surface-200'"
-                                class="px-2.5 py-1 rounded-full transition-all cursor-pointer whitespace-nowrap">
-                            SPI (<span x-text="countByLevel('spi')"></span>)
                         </button>
                     </div>
                 </div>
@@ -428,22 +441,42 @@
             },
 
             get isStandaloneRole() {
-                return ['direktur', 'komisaris'].includes(this.selectedRole?.toLowerCase());
+                return ['direktur', 'komisaris', 'admin', 'kspi', 'auditor'].includes(this.selectedRole?.toLowerCase());
+            },
+
+            get standaloneTitle() {
+                const role = this.selectedRole?.toLowerCase();
+                if (role === 'kspi' || role === 'auditor') return 'Satuan Pengawasan Intern (SPI)';
+                if (role === 'admin') return 'Administrator Sistem (Tanpa Bidang)';
+                return 'Berdiri Sendiri (Tanpa Bidang)';
+            },
+
+            get standaloneSubtitle() {
+                const role = this.selectedRole?.toLowerCase();
+                if (role === 'kspi') return 'Bidang ditetapkan otomatis sebagai Kepala SPI.';
+                if (role === 'auditor') return 'Bidang ditetapkan otomatis sebagai Auditor SPI.';
+                if (role === 'admin') return 'Mengelola sistem secara menyeluruh tanpa terikat bidang.';
+                return 'Role ini menaungi seluruh organisasi dan tidak terikat bidang.';
+            },
+
+            get standaloneBadge() {
+                const role = this.selectedRole?.toLowerCase();
+                return (role === 'kspi' || role === 'auditor') ? 'Otomatis (SPI)' : 'Berdiri Sendiri';
             },
 
             get activeRoleLevelLabel() {
-                if (this.isStandaloneRole) {
-                    return this.selectedRole?.toLowerCase() === 'direktur' ? 'Direksi' : 'Dewan Komisaris';
-                }
+                const role = this.selectedRole?.toLowerCase();
                 const map = {
                     'manager': 'Tingkat Manager',
                     'asman': 'Tingkat Assistant Manager',
                     'staff': 'Tingkat Staff Unit',
-                    'kspi': 'Tingkat KSPI',
-                    'auditor': 'Tingkat Auditor SPI',
+                    'kspi': 'Kepala SPI (Otomatis)',
+                    'auditor': 'Auditor SPI (Otomatis)',
+                    'direktur': 'Direksi',
+                    'komisaris': 'Dewan Komisaris',
                     'admin': 'Administrator',
                 };
-                return map[this.selectedRole?.toLowerCase()] || '';
+                return map[role] || '';
             },
 
             get modalRoleTargetText() {

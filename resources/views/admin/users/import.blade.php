@@ -73,7 +73,7 @@
                         <ul class="list-disc pl-5 space-y-1 text-[11px] leading-relaxed">
                             <li><strong>Password (Google SSO):</strong> Kolom <code class="font-mono bg-white px-1 py-0.5 rounded border border-amber-200 text-amber-900">password</code> boleh dikosongkan jika user login via akun Google perusahaan. Sistem akan mengenerate password acak terenkripsi otomatis.</li>
                             <li><strong>Auditee (Manager, Asman, Staff):</strong> Kolom <code class="font-mono bg-white px-1 py-0.5 rounded border border-amber-200 text-amber-900">department_code</code> wajib diisi sesuai kode bidang resmi pada tabel kamus di bawah.</li>
-                            <li><strong>Direktur & Komisaris:</strong> Berdiri sendiri menaungi seluruh perusahaan, sehingga kolom <code class="font-mono bg-white px-1 py-0.5 rounded border border-amber-200 text-amber-900">department_code</code> dapat dikosongkan.</li>
+                            <li><strong>SPI (KSPI &amp; Auditor), Admin, Direktur &amp; Komisaris:</strong> Tidak perlu mengisi kolom <code class="font-mono bg-white px-1 py-0.5 rounded border border-amber-200 text-amber-900">department_code</code> (unit SPI otomatis dipetakan oleh sistem; Admin, Direktur &amp; Komisaris berdiri sendiri).</li>
                             <li>Kolom <code class="font-mono bg-white px-1 py-0.5 rounded border border-amber-200 text-amber-900">position</code> (jabatan) sudah ditiadakan di template baru, namun sistem tetap mendukung jika diimpor dari file CSV lama.</li>
                         </ul>
                     </div>

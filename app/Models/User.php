@@ -15,6 +15,21 @@ class User extends Authenticatable
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable, HasRoles;
 
+    /**
+     * Roles that can only be assigned by an Administrator (never self-selected during onboarding).
+     */
+    public const PRIVILEGED_ROLES = ['kspi', 'auditor', 'direktur', 'komisaris', 'admin'];
+
+    /**
+     * Roles that new self-registered Google SSO users may select during onboarding.
+     */
+    public const SELF_SELECTABLE_ROLES = ['manager', 'asman', 'staff'];
+
+    /**
+     * Roles whose department is either null (standalone) or automatically derived from the role (SPI).
+     */
+    public const STANDALONE_OR_AUTO_DEPT_ROLES = ['direktur', 'komisaris', 'admin', 'kspi', 'auditor'];
+
     protected $fillable = [
         'name',
         'email',
@@ -115,11 +130,65 @@ class User extends Authenticatable
     }
 
     /**
-     * Check if user has a standalone executive role (Direktur / Komisaris) without a specific department.
+     * Check if user holds a standalone or auto-assigned role that does not require manual department selection.
      */
     public function isStandaloneRole(): bool
     {
-        return $this->hasAnyRole(['direktur', 'komisaris']);
+        return $this->hasAnyRole(self::STANDALONE_OR_AUTO_DEPT_ROLES);
+    }
+
+    /**
+     * Resolve the department_id automatically for privileged roles, or keep the selected department for auditee roles.
+     */
+    public static function resolveDepartmentForRole(string $role, mixed $requestedDepartmentId = null): ?int
+    {
+        $role = strtolower(trim($role));
+
+        if (in_array($role, ['direktur', 'komisaris', 'admin'], true)) {
+            return null;
+        }
+
+        if ($role === 'kspi') {
+            return Department::where('code', 'SPI')->value('id');
+        }
+
+        if ($role === 'auditor') {
+            return Department::where('code', 'ST_AUDIT')->value('id')
+                ?? Department::where('code', 'SPI')->value('id');
+        }
+
+        return !empty($requestedDepartmentId) ? (int) $requestedDepartmentId : null;
+    }
+
+    /**
+     * Resolve custom department creation when LAIN is selected, or return resolved department ID.
+     */
+    public static function resolveOrCreateDepartment(string $role, mixed $requestedDepartmentId, ?string $customDepartment): ?int
+    {
+        $role = strtolower(trim($role));
+
+        if (in_array($role, self::STANDALONE_OR_AUTO_DEPT_ROLES, true)) {
+            return self::resolveDepartmentForRole($role, null);
+        }
+
+        $lainDept = Department::where('code', 'LAIN')->first();
+        if ($lainDept && (string) $requestedDepartmentId === (string) $lainDept->id && !empty(trim((string) $customDepartment))) {
+            $customDeptName = trim((string) $customDepartment);
+            $code = strtoupper(substr((string) preg_replace('/[^A-Za-z0-9]/', '', $customDeptName), 0, 4));
+            if (empty($code)) {
+                $code = 'CUST';
+            }
+
+            $roleLevel = in_array($role, self::SELF_SELECTABLE_ROLES, true) ? $role : 'staff';
+            $newDept = Department::firstOrCreate(
+                ['name' => $customDeptName],
+                ['code' => $code, 'description' => $customDeptName, 'level' => $roleLevel, 'is_active' => true]
+            );
+
+            return $newDept->id;
+        }
+
+        return !empty($requestedDepartmentId) ? (int) $requestedDepartmentId : null;
     }
 
     /**
