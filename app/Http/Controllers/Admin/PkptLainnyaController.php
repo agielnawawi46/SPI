@@ -6,8 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\Pkpt;
 use App\Models\PkptItem;
 use App\Models\Department;
+use App\Support\DocumentStorage;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 
 class PkptLainnyaController extends Controller
 {
@@ -94,9 +94,7 @@ class PkptLainnyaController extends Controller
 
     public function destroy(PkptItem $lainnya)
     {
-        if ($lainnya->attachment_path) {
-            Storage::disk('public')->delete($lainnya->attachment_path);
-        }
+        DocumentStorage::delete($lainnya->attachment_path);
         $lainnya->delete();
         return redirect()->route('pkpt.lainnya.index')->with('success', 'Data Objek Audit (Lainnya) berhasil dihapus.');
     }

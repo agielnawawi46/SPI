@@ -21,7 +21,6 @@
         
         .signature-table { width: 100%; margin-top: 30px; text-align: center; font-size: 9pt; }
         .signature-table td { width: 50%; vertical-align: bottom; }
-        .qr-img { width: 80px; height: 80px; margin: 10px auto; }
     </style>
 </head>
 <body>
@@ -99,11 +98,11 @@
                         $relatedFollowUp = $picEmail ? ($followUpsByEmail[$picEmail] ?? null) : null;
 
                         $isClosed = $relatedFollowUp && ($relatedFollowUp->approval_status === 'approved' || $relatedFollowUp->status === 'closed');
-                        $isOnProgress = $relatedFollowUp && (
-                            in_array($relatedFollowUp->approval_status, ['pending_asman','pending_manager','pending_auditor','pending_kspi']) ||
-                            (($relatedFollowUp->evidences_count ?? $relatedFollowUp->evidences->count()) > 0 && !$isClosed)
-                        );
                         $isTdd = $relatedFollowUp && $relatedFollowUp->status === 'tdd';
+                        $isOnProgress = $relatedFollowUp && !$isClosed && !$isTdd && (
+                            in_array($relatedFollowUp->approval_status, ['pending_asman','pending_manager','pending_auditor','pending_kspi','rejected']) ||
+                            (($relatedFollowUp->evidences_count ?? $relatedFollowUp->evidences->count()) > 0)
+                        );
 
                         if (!$relatedFollowUp) {
                             $isClosed     = !empty(trim($item['status_closed'] ?? ''));
@@ -164,21 +163,13 @@
         <tr>
             <td style="width: 50%; text-align: center;">
                 <span style="font-weight: bold; text-transform: uppercase;">{{ $document->bidang_tugas ?? ($document->creator->department->name ?? 'AUDITOR') }}</span><br><br>
-                @if($document->qr_code_path_auditor)
-                    <img src="{{ public_path('storage/' . $document->qr_code_path_auditor) }}" class="qr-img" style="width: 80px; height: 80px;">
-                @else
-                    <br><br><br><br>
-                @endif
+                <br><br><br><br>
                 <br>
                 <span style="font-weight: bold; text-decoration: underline; text-transform: uppercase;">{{ $document->disusun_oleh ?? ($document->creator->name ?? '-') }}</span>
             </td>
             <td style="width: 50%; text-align: center;">
                 <span style="font-weight: bold; text-transform: uppercase;">{{ $document->nama_jabatan ?? 'KEPALA SPI' }}</span><br><br>
-                @if($document->status === 'approved' && $document->qr_code_path)
-                    <img src="{{ public_path('storage/' . $document->qr_code_path) }}" class="qr-img" style="width: 80px; height: 80px;">
-                @else
-                    <br><br><br><br>
-                @endif
+                <br><br><br><br>
                 <br>
                 <span style="font-weight: bold; text-decoration: underline; text-transform: uppercase;">{{ $document->nama_kspi ?? (\App\Models\User::role('kspi')->first()?->name ?? 'KSPI') }}</span>
             </td>

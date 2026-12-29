@@ -351,11 +351,7 @@
         <div class="stg-item-general" style="display: flex; flex-direction: column; align-items: center; margin-top: 24px; margin-bottom: 16px; page-break-inside: avoid;">
             <p>{{ $document->tgl_stg ? $document->tgl_stg->format('d F Y') : ($document->created_at ? $document->created_at->format('d F Y') : '-') }}</p>
             <p style="font-weight: bold; margin-bottom: 12px;">{{ $document->jabatan_direktur ?? '-' }}</p>
-            @if($document->qr_code_path)
-            <img src="{{ asset('storage/' . $document->qr_code_path) }}" alt="QR Code" style="width: 80px; height: 80px; object-fit: contain; margin: 4px 0;">
-            @else
             <div style="height: 60px;"></div>
-            @endif
             <div style="height: 8px;"></div>
             <p style="font-weight: bold;">{{ $document->nama_direktur ?? '-' }}</p>
         </div>

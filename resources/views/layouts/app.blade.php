@@ -57,33 +57,51 @@
     $hasPendingAuditee = false;
 
     if ($user) {
-        $roleStatus = null;
-        if ($user->hasRole('kspi')) $roleStatus = 'pending_kspi';
-        elseif ($user->hasRole('direktur')) $roleStatus = 'pending_direktur';
-        elseif ($user->hasRole('auditor')) $roleStatus = 'pending_auditor';
-        elseif ($user->hasRole('manager')) $roleStatus = 'pending_manager';
-
-        if ($roleStatus) {
-            if (in_array($roleStatus, ['pending_kspi', 'pending_direktur']) && class_exists(\App\Models\Pkpt::class)) {
-                $hasPendingPkpt = \App\Models\Pkpt::where('status', $roleStatus)->exists();
+        if ($user->hasRole('kspi')) {
+            $kspiStatuses = ['pending_kspi', 'pending_signed_verification'];
+            if (class_exists(\App\Models\Pkpt::class)) {
+                $hasPendingPkpt = \App\Models\Pkpt::where('status', 'pending_kspi')->exists();
             }
-
-            if (in_array($roleStatus, ['pending_kspi', 'pending_direktur']) && class_exists(\App\Models\Document::class)) {
-                $hasPendingAssurance = \App\Models\Document::whereIn('audit_type', ['terjadwal', 'tidak_terjadwal'])->where('status', $roleStatus)->exists();
-                $hasPendingAdvisory = \App\Models\Document::where('audit_type', 'advisory')->where('status', $roleStatus)->exists();
-                $hasPendingOther = \App\Models\Document::where('audit_type', 'qa')->where('status', $roleStatus)->exists();
+            if (class_exists(\App\Models\Document::class)) {
+                $hasPendingAssurance = \App\Models\Document::whereHas('documentType', fn($q) => $q->where('module', 'assurance'))
+                    ->whereIn('status', $kspiStatuses)->exists();
+                $hasPendingAdvisory = \App\Models\Document::whereHas('documentType', fn($q) => $q->where('module', 'advisory'))
+                    ->whereIn('status', $kspiStatuses)->exists();
+                $hasPendingOther = \App\Models\Document::whereHas('documentType', fn($q) => $q->whereIn('module', ['qa', 'tindak-lanjut']))
+                    ->whereIn('status', $kspiStatuses)->exists();
             }
-
+        } elseif ($user->hasRole('direktur')) {
+            if (class_exists(\App\Models\Pkpt::class)) {
+                $hasPendingPkpt = \App\Models\Pkpt::where('status', 'pending_direktur')->exists();
+            }
+            if (class_exists(\App\Models\Document::class)) {
+                $hasPendingAssurance = \App\Models\Document::whereHas('documentType', fn($q) => $q->where('module', 'assurance'))
+                    ->where('status', 'pending_direktur')->exists();
+                $hasPendingOther = \App\Models\Document::whereHas('documentType', fn($q) => $q->where('module', 'qa'))
+                    ->where('status', 'pending_direktur')->exists();
+            }
+        } elseif ($user->hasRole('auditor')) {
             if (class_exists(\App\Models\FollowUp::class)) {
-                $pendingFollowUp = \App\Models\FollowUp::where('approval_status', $roleStatus);
-                if ($user->hasRole('manager')) {
-                    $hasPendingAuditee = $pendingFollowUp->where('assigned_to', $user->id)->exists();
-                } elseif ($user->hasRole('auditor')) {
-                    // Auditor mereview TL di tahap pending_auditor
-                    $hasPendingOther = $hasPendingOther || (clone $pendingFollowUp)->exists();
-                } else {
-                    $hasPendingOther = $hasPendingOther || (clone $pendingFollowUp)->exists();
-                }
+                $hasPendingOther = \App\Models\FollowUp::where('approval_status', 'pending_auditor')->exists();
+            }
+            if (class_exists(\App\Models\Document::class)) {
+                $hasPendingAssurance = \App\Models\Document::whereHas('documentType', fn($q) => $q->where('module', 'assurance'))
+                    ->where('status', 'ready_for_signature')->exists();
+                $hasPendingAdvisory = \App\Models\Document::whereHas('documentType', fn($q) => $q->where('module', 'advisory'))
+                    ->where('status', 'ready_for_signature')->exists();
+                $hasPendingOther = $hasPendingOther || \App\Models\Document::whereHas('documentType', fn($q) => $q->whereIn('module', ['qa', 'tindak-lanjut']))
+                    ->where('status', 'ready_for_signature')->exists();
+            }
+        } elseif ($user->hasRole(['manager', 'asman', 'staff']) && $user->department_id) {
+            if (class_exists(\App\Models\FollowUp::class)) {
+                $hasPendingAuditee = \App\Models\FollowUp::visibleToAuditee($user)
+                    ->whereIn('approval_status', ['pending', 'rejected'])->exists();
+            }
+            if (class_exists(\App\Models\Document::class)) {
+                $hasPendingAdvisory = \App\Models\Document::whereHas('documentType', fn($q) => $q->where('slug', 'bak'))
+                    ->where('status', \App\Models\Document::STATUS_READY_FOR_SIGNATURE)
+                    ->visibleToDivision($user)
+                    ->exists();
             }
         }
     }

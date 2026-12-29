@@ -328,12 +328,7 @@
         <div class="signature-section">
             <div class="signature-box">
                 <div>{{ $document->tgl_stg ? $document->tgl_stg->format('d F Y') : ($document->created_at ? $document->created_at->format('d F Y') : '-') }}</div>
-                <div style="font-weight: bold; margin-bottom: {{ $document->qr_code_path ? '6px' : '60px' }};">{{ $document->jabatan_direktur ?? '-' }}</div>
-                @if($document->qr_code_path)
-                <div style="margin-bottom: 6px;">
-                    <img src="{{ public_path('storage/' . $document->qr_code_path) }}" alt="QR Code" style="width: 70px; height: 70px;">
-                </div>
-                @endif
+                <div style="font-weight: bold; margin-bottom: 60px;">{{ $document->jabatan_direktur ?? '-' }}</div>
                 <div style="font-weight: bold;">{{ $document->nama_direktur ?? '-' }}</div>
             </div>
         </div>

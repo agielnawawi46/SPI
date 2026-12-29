@@ -120,83 +120,7 @@
         </div>
     </div>
 
-    {{-- Approval Stepper & QR Code Container --}}
-    <div class="grid grid-cols-1 {{ ($document->status === 'approved' && $document->qr_code_path) ? 'lg:grid-cols-3' : '' }} gap-4">
-        
-        {{-- Approval History Stepper --}}
-        @if($document->approvals->isNotEmpty())
-        <div class="card {{ ($document->status === 'approved' && $document->qr_code_path) ? 'lg:col-span-2' : '' }}">
-            <div class="card-body py-3 px-4 overflow-x-auto">
-                <h3 class="text-sm font-semibold text-charcoal mb-3">Riwayat Persetujuan Laporan Kinerja</h3>
-                <div class="flex items-start w-full min-w-[360px]">
-                    @foreach($document->approvals->sortBy('created_at') as $approval)
-                    <div class="relative flex-1 text-center group px-1">
-                        @if(!$loop->last)
-                        <div class="absolute top-3.5 left-[50%] w-full h-0.5 {{ $approval->action === 'approve' ? 'bg-emerald-400' : 'bg-surface-200' }} z-0 mt-[1px]"></div>
-                        @endif
-
-                        <div class="relative z-10 mx-auto w-7 h-7 flex items-center justify-center rounded-full border-2 border-white shadow-sm {{ 
-                            $approval->action === 'approve' ? 'bg-emerald-100 text-emerald-600' : 
-                            ($approval->action === 'reject' ? 'bg-red-100 text-red-600' : 'bg-amber-100 text-amber-600') 
-                        }}">
-                            @if($approval->action === 'approve')
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
-                            @elseif($approval->action === 'reject')
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-                            @else
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                            @endif
-                        </div>
-
-                        <div class="mt-2">
-                            <h4 class="text-[11px] font-semibold text-charcoal leading-tight">
-                                Level {{ $approval->approval_level }} &mdash; <span class="capitalize">{{ $approval->approval_role }}</span>
-                            </h4>
-                            <p class="text-[10px] font-bold mt-1 leading-none {{ 
-                                $approval->action === 'approve' ? 'text-emerald-600' : 
-                                ($approval->action === 'reject' ? 'text-red-600' : 'text-amber-600') 
-                            }}">
-                                {{ $approval->action === 'approve' ? 'Disetujui' : ($approval->action === 'reject' ? 'Revisi' : 'Menunggu') }}
-                            </p>
-                            @if($approval->acted_at)
-                            <p class="text-[10px] text-charcoal-muted mt-1 leading-none">{{ $approval->acted_at->format('d M Y, H:i') }}</p>
-                            @endif
-                            @if($approval->comments)
-                            <p class="text-[10px] text-charcoal mt-1 bg-surface-50 p-1.5 rounded border border-surface-200 text-left font-medium">"{{ $approval->comments }}"</p>
-                            @endif
-                        </div>
-                    </div>
-                    @endforeach
-                </div>
-            </div>
-        </div>
-        @endif
-
-        {{-- QR Code Resmi saat Approved --}}
-        @if($document->status === 'approved' && $document->qr_code_path)
-        <div class="card bg-gradient-to-br from-emerald-50 to-emerald-100/60 border border-emerald-200 lg:col-span-1 h-full shadow-sm">
-            <div class="card-body p-4 md:p-5 flex flex-row justify-center items-center gap-4 h-full">
-                <div class="bg-white p-2.5 rounded-xl border border-emerald-200 shadow-sm flex-shrink-0">
-                    <img src="{{ asset('storage/' . $document->qr_code_path) }}" alt="QR Code" class="w-20 h-20 md:w-24 md:h-24 object-contain">
-                </div>
-                <div class="text-left">
-                    <span class="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-100/80 px-2 py-0.5 rounded-full">
-                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
-                        Terverifikasi
-                    </span>
-                    <h3 class="font-bold text-emerald-900 text-sm md:text-base mt-1">Dokumen Resmi Digital</h3>
-                    <p class="text-[11px] text-emerald-700 font-medium">Tgl: {{ $document->approved_at?->format('d M Y') }}</p>
-                    @if($document->uuid)
-                    <a href="{{ route('document.verify', $document->uuid) }}" target="_blank" class="mt-2.5 text-xs font-semibold text-emerald-800 bg-white hover:bg-emerald-50 py-1 px-3 rounded-lg shadow-sm transition-colors border border-emerald-200 inline-flex items-center gap-1.5">
-                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
-                        Cek Sertifikat Digital
-                    </a>
-                    @endif
-                </div>
-            </div>
-        </div>
-        @endif
-    </div>
+    @include('partials.signed-document-panel', ['document' => $document])
 
     {{-- Multi-level Approval Actions (Submit, Review, Sign) --}}
     {{-- Submitter: Submit to KSPI --}}
@@ -245,20 +169,20 @@
     </div>
     @endif
 
-    {{-- Direktur: Review & Final Approve / Revise --}}
+    {{-- Direktur: Review & Approve Substance / Revise --}}
     @if($document->status === 'pending_direktur' && $user->hasRole('direktur') && $pendingDir)
     <div class="card border-l-4 border-l-emerald-500 shadow-sm">
         <div class="card-body p-5">
-            <h3 class="font-semibold text-charcoal mb-1">Persetujuan Akhir Direktur</h3>
-            <p class="text-sm text-charcoal-muted mb-4">Laporan kinerja telah direview oleh KSPI dan menunggu pengesahan digital Direktur.</p>
+            <h3 class="font-semibold text-charcoal mb-1">Persetujuan Substansi Direktur</h3>
+            <p class="text-sm text-charcoal-muted mb-4">Laporan kinerja telah direview oleh KSPI dan menunggu persetujuan substansi Direktur sebelum dicetak untuk tanda tangan basah.</p>
             <form action="{{ route('approvals.action', $pendingDir) }}" method="POST">
                 @csrf
-                <textarea name="comments" class="form-textarea w-full mb-3 text-sm" rows="2" placeholder="Catatan persetujuan (opsional)"></textarea>
+                <textarea name="comments" class="form-textarea w-full mb-3 text-sm" rows="2" placeholder="Catatan (opsional untuk setujui, wajib jika meminta revisi)"></textarea>
                 <div class="flex flex-col sm:flex-row gap-2">
                     <button type="submit" name="action" value="approve" class="btn-primary text-sm flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 border-emerald-600"
-                        onclick="return confirm('Sahkan laporan kinerja ini secara resmi?')">
+                        onclick="return confirm('Setujui substansi laporan kinerja ini agar siap dicetak dan ditandatangani basah?')">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
-                        Sahkan Laporan (Tanda Tangan Digital)
+                        Setujui Substansi (Siap Cetak TTD Basah)
                     </button>
                     <button type="submit" name="action" value="reject" class="btn-secondary text-red-600 border-red-200 hover:bg-red-50 text-sm flex items-center justify-center gap-2"
                         onclick="return confirm('Kembalikan laporan ini untuk direvisi?')">

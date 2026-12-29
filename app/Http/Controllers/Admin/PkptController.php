@@ -7,9 +7,9 @@ use App\Models\Pkpt;
 use App\Models\Document;
 use App\Models\DocumentType;
 use App\Models\DocumentAttachment;
+use App\Support\DocumentStorage;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Storage;
 
 class PkptController extends Controller
 {
@@ -134,10 +134,8 @@ class PkptController extends Controller
         $files = is_array($rawFiles) ? $rawFiles : [$rawFiles];
         foreach ($files as $file) {
             if (!$file || !$file->isValid()) continue;
-            $originalName = $file->getClientOriginalName();
-            $uniqueId = uniqid();
-            $fileName = time() . '_' . $uniqueId . '_' . $originalName;
-            $filePath = $file->storeAs('pkpt_files', $fileName, 'public');
+            $originalName = DocumentStorage::sanitizeFileName($file->getClientOriginalName(), 'pkpt');
+            $filePath = DocumentStorage::storeUploaded($file, 'pkpt_files');
 
             $document->attachments()->create([
                 'uploaded_by' => Auth::id() ?? 1,
@@ -191,10 +189,8 @@ class PkptController extends Controller
             $files = is_array($rawFiles) ? $rawFiles : [$rawFiles];
             foreach ($files as $file) {
                 if (!$file || !$file->isValid()) continue;
-                $originalName = $file->getClientOriginalName();
-                $uniqueId = uniqid();
-                $fileName = time() . '_' . $uniqueId . '_' . $originalName;
-                $filePath = $file->storeAs('pkpt_files', $fileName, 'public');
+                $originalName = DocumentStorage::sanitizeFileName($file->getClientOriginalName(), 'pkpt');
+                $filePath = DocumentStorage::storeUploaded($file, 'pkpt_files');
 
                 $document->attachments()->create([
                     'uploaded_by' => Auth::id() ?? 1,
@@ -261,12 +257,8 @@ class PkptController extends Controller
             abort(404);
         }
 
-        if ($attachment->file_path && Storage::disk('public')->exists($attachment->file_path)) {
-            Storage::disk('public')->delete($attachment->file_path);
-        }
-        if ($attachment->pdf_path && Storage::disk('public')->exists($attachment->pdf_path)) {
-            Storage::disk('public')->delete($attachment->pdf_path);
-        }
+        DocumentStorage::delete($attachment->file_path);
+        DocumentStorage::delete($attachment->pdf_path);
 
         $attachment->delete();
 
@@ -295,16 +287,13 @@ class PkptController extends Controller
     {
         $document = $this->getOrCreatePkptDocument($pkpt);
         foreach ($document->attachments as $att) {
-            if ($att->file_path && Storage::disk('public')->exists($att->file_path)) {
-                Storage::disk('public')->delete($att->file_path);
-            }
+            DocumentStorage::delete($att->file_path);
+            DocumentStorage::delete($att->pdf_path);
         }
         $document->attachments()->delete();
         $document->delete();
 
-        if ($pkpt->file_path && Storage::disk('public')->exists($pkpt->file_path)) {
-            Storage::disk('public')->delete($pkpt->file_path);
-        }
+        DocumentStorage::delete($pkpt->file_path);
         
         $pkpt->delete();
         return redirect()->route('pkpt.index')->with('success', 'PKPT berhasil dihapus.');
@@ -313,10 +302,11 @@ class PkptController extends Controller
     public function viewPkptFile(Pkpt $pkpt, ?DocumentAttachment $attachment = null)
     {
         if ($attachment) {
-            $hasPdf = $attachment->pdf_path && Storage::disk('public')->exists($attachment->pdf_path);
+            abort_if($attachment->document?->pkpt_id !== $pkpt->id, 404);
+            $hasPdf = $attachment->pdf_path && DocumentStorage::exists($attachment->pdf_path);
             $filePath = $hasPdf ? $attachment->pdf_path : $attachment->file_path;
             $fileName = $hasPdf ? pathinfo($attachment->file_name, PATHINFO_FILENAME) . '.pdf' : $attachment->file_name;
-            $mimeType = $hasPdf ? 'application/pdf' : ($attachment->file_type ?? Storage::disk('public')->mimeType($filePath) ?? 'application/octet-stream');
+            $mimeType = $hasPdf ? 'application/pdf' : ($attachment->file_type ?? DocumentStorage::mimeType($filePath));
         } else {
             $document = $this->getOrCreatePkptDocument($pkpt);
             $attachments = $document->attachments()->get();
@@ -328,44 +318,34 @@ class PkptController extends Controller
 
             if ($attachments->count() === 1) {
                 $first = $attachments->first();
-                $hasPdf = $first->pdf_path && Storage::disk('public')->exists($first->pdf_path);
+                $hasPdf = $first->pdf_path && DocumentStorage::exists($first->pdf_path);
                 $filePath = $hasPdf ? $first->pdf_path : $first->file_path;
                 $fileName = $hasPdf ? pathinfo($first->file_name, PATHINFO_FILENAME) . '.pdf' : $first->file_name;
-                $mimeType = $hasPdf ? 'application/pdf' : ($first->file_type ?? Storage::disk('public')->mimeType($filePath) ?? 'application/octet-stream');
+                $mimeType = $hasPdf ? 'application/pdf' : ($first->file_type ?? DocumentStorage::mimeType($filePath));
             } else {
-                $hasPdf = false;
                 $filePath = $pkpt->file_path;
-                $fileName = $pkpt->file_name;
-                $mimeType = $pkpt->file_type ?? 'application/octet-stream';
+                $fileName = $pkpt->file_name ?: basename((string) $pkpt->file_path);
+                $mimeType = $pkpt->file_type;
             }
         }
 
-        if (!$filePath || !Storage::disk('public')->exists($filePath)) {
+        if (!$filePath || !DocumentStorage::exists($filePath)) {
             return redirect()->back()->with('error', 'File fisik tidak ditemukan di server.');
         }
 
-        $ext = strtolower(pathinfo($filePath, PATHINFO_EXTENSION));
-        $isInline = $hasPdf || in_array($ext, ['pdf', 'png', 'jpg', 'jpeg']);
-
-        return Storage::disk('public')->response(
-            $filePath, 
-            $fileName,
-            [
-                'Content-Type' => $mimeType,
-                'Content-Disposition' => ($isInline ? 'inline' : 'attachment') . '; filename="'.addslashes($fileName).'"'
-            ]
-        );
+        return DocumentStorage::responseInline($filePath, $fileName, $mimeType);
     }
 
     public function downloadPkptFile(Pkpt $pkpt, ?DocumentAttachment $attachment = null)
     {
         // 1. Jika unduh berkas spesifik
         if ($attachment) {
-            if (!$attachment->file_path || !Storage::disk('public')->exists($attachment->file_path)) {
+            abort_if($attachment->document?->pkpt_id !== $pkpt->id, 404);
+            if (!$attachment->file_path || !DocumentStorage::exists($attachment->file_path)) {
                 return redirect()->back()->with('error', 'File fisik tidak ditemukan di server.');
             }
-            return Storage::disk('public')->download(
-                $attachment->file_path, 
+            return DocumentStorage::download(
+                $attachment->file_path,
                 $attachment->file_name
             );
         }
@@ -376,8 +356,8 @@ class PkptController extends Controller
 
         // Jika tidak ada attachments, fallback ke pkpt->file_path
         if ($attachments->isEmpty()) {
-            if ($pkpt->file_path && Storage::disk('public')->exists($pkpt->file_path)) {
-                return Storage::disk('public')->download($pkpt->file_path, $pkpt->file_name);
+            if ($pkpt->file_path && DocumentStorage::exists($pkpt->file_path)) {
+                return DocumentStorage::download($pkpt->file_path, $pkpt->file_name ?: basename($pkpt->file_path));
             }
             return redirect()->back()->with('error', 'Belum ada berkas untuk diunduh.');
         }
@@ -385,8 +365,8 @@ class PkptController extends Controller
         // Jika hanya 1 berkas: langsung unduh file tersebut
         if ($attachments->count() === 1) {
             $single = $attachments->first();
-            if ($single->file_path && Storage::disk('public')->exists($single->file_path)) {
-                return Storage::disk('public')->download($single->file_path, $single->file_name);
+            if ($single->file_path && DocumentStorage::exists($single->file_path)) {
+                return DocumentStorage::download($single->file_path, $single->file_name);
             }
             return redirect()->back()->with('error', 'File tidak ditemukan.');
         }
@@ -406,19 +386,17 @@ class PkptController extends Controller
             $addedCount = 0;
 
             foreach ($attachments as $att) {
-                if ($att->file_path && Storage::disk('public')->exists($att->file_path)) {
-                    $realPath = storage_path('app/public/' . $att->file_path);
-                    if (file_exists($realPath)) {
-                        $name = $att->file_name;
-                        if (in_array($name, $usedNames)) {
-                            $ext = pathinfo($name, PATHINFO_EXTENSION);
-                            $base = pathinfo($name, PATHINFO_FILENAME);
-                            $name = $base . '_' . ($addedCount + 1) . ($ext ? '.' . $ext : '');
-                        }
-                        $usedNames[] = $name;
-                        $zip->addFile($realPath, $name);
-                        $addedCount++;
+                $realPath = DocumentStorage::realPath($att->file_path);
+                if ($realPath) {
+                    $name = DocumentStorage::sanitizeFileName($att->file_name);
+                    if (in_array($name, $usedNames)) {
+                        $ext = pathinfo($name, PATHINFO_EXTENSION);
+                        $base = pathinfo($name, PATHINFO_FILENAME);
+                        $name = $base . '_' . ($addedCount + 1) . ($ext ? '.' . $ext : '');
                     }
+                    $usedNames[] = $name;
+                    $zip->addFile($realPath, $name);
+                    $addedCount++;
                 }
             }
             $zip->close();
@@ -524,10 +502,8 @@ class PkptController extends Controller
                     continue;
                 }
 
-                $originalName = $file->getClientOriginalName();
-                $uniqueId = uniqid();
-                $fileName = time() . '_' . $uniqueId . '_' . $originalName;
-                $filePath = $file->storeAs('attachments', $fileName, 'public');
+                $originalName = DocumentStorage::sanitizeFileName($file->getClientOriginalName(), 'kertas-kerja');
+                $filePath = DocumentStorage::storeUploaded($file, 'attachments');
 
                 $document->attachments()->create([
                     'uploaded_by' => Auth::id(),
@@ -562,10 +538,8 @@ class PkptController extends Controller
                         continue;
                     }
 
-                    $originalName = $file->getClientOriginalName();
-                    $uniqueId = uniqid();
-                    $fileName = time() . '_' . $uniqueId . '_' . $originalName;
-                    $filePath = $file->storeAs('attachments', $fileName, 'public');
+                    $originalName = DocumentStorage::sanitizeFileName($file->getClientOriginalName(), 'kertas-kerja');
+                    $filePath = DocumentStorage::storeUploaded($file, 'attachments');
 
                     $document->attachments()->create([
                         'uploaded_by' => Auth::id(),
@@ -632,12 +606,9 @@ class PkptController extends Controller
 
     public function destroyKertasKerjaAttachment(Request $request, Pkpt $pkpt, DocumentAttachment $attachment)
     {
-        if ($attachment->file_path && Storage::disk('public')->exists($attachment->file_path)) {
-            Storage::disk('public')->delete($attachment->file_path);
-        }
-        if ($attachment->pdf_path && Storage::disk('public')->exists($attachment->pdf_path)) {
-            Storage::disk('public')->delete($attachment->pdf_path);
-        }
+        abort_if($attachment->document?->pkpt_id !== $pkpt->id, 404);
+        DocumentStorage::delete($attachment->file_path);
+        DocumentStorage::delete($attachment->pdf_path);
         
         $document = $attachment->document;
         $category = $attachment->description;
@@ -671,12 +642,8 @@ class PkptController extends Controller
             
         if ($document) {
             foreach ($document->attachments as $att) {
-                if ($att->file_path && Storage::disk('public')->exists($att->file_path)) {
-                    Storage::disk('public')->delete($att->file_path);
-                }
-                if ($att->pdf_path && Storage::disk('public')->exists($att->pdf_path)) {
-                    Storage::disk('public')->delete($att->pdf_path);
-                }
+                DocumentStorage::delete($att->file_path);
+                DocumentStorage::delete($att->pdf_path);
                 $att->delete();
             }
             $document->delete();
@@ -739,7 +706,7 @@ class PkptController extends Controller
 
         // Filter attachments that actually exist on storage
         $validAttachments = $document->attachments->filter(function ($att) {
-            return $att->file_path && Storage::disk('public')->exists($att->file_path);
+            return DocumentStorage::exists($att->file_path);
         });
 
         if ($validAttachments->isEmpty()) {
@@ -777,8 +744,8 @@ class PkptController extends Controller
                 $usedNamesPerFolder[$folderName] = [];
             }
 
-            $realPath = storage_path('app/public/' . $att->file_path);
-            if (!file_exists($realPath)) {
+            $realPath = DocumentStorage::realPath($att->file_path);
+            if (!$realPath) {
                 continue;
             }
 

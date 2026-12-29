@@ -5,10 +5,10 @@ namespace App\Services;
 use App\Models\Document;
 use App\Models\FollowUp;
 use App\Models\Pkpt;
+use App\Support\DocumentStorage;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use ZipArchive;
 
@@ -158,8 +158,8 @@ class BackupArchiveService
             $zipFolder = trim($item['zip_folder'], '/');
 
             if ($item['kind'] === 'file') {
-                $realPath = Storage::disk('public')->path($item['disk_path']);
-                if (!is_file($realPath)) {
+                $realPath = DocumentStorage::realPath($item['disk_path']);
+                if (!$realPath) {
                     continue;
                 }
 
@@ -562,8 +562,8 @@ class BackupArchiveService
         ?string $diskPath,
         int $recordedSize
     ): array {
-        $exists = !empty($diskPath) && Storage::disk('public')->exists($diskPath);
-        $actualSize = $exists ? (int) Storage::disk('public')->size($diskPath) : $recordedSize;
+        $exists = DocumentStorage::exists($diskPath);
+        $actualSize = $exists ? DocumentStorage::size($diskPath) : $recordedSize;
 
         return [
             'kind'       => 'file',

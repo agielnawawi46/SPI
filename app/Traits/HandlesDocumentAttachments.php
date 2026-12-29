@@ -3,10 +3,9 @@
 namespace App\Traits;
 
 use App\Models\Document;
+use App\Support\DocumentStorage;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Storage;
 
 trait HandlesDocumentAttachments
 {
@@ -27,12 +26,8 @@ trait HandlesDocumentAttachments
 
         if ($replaceOld) {
             foreach ($document->attachments as $oldAtt) {
-                if ($oldAtt->file_path && Storage::disk('public')->exists($oldAtt->file_path)) {
-                    Storage::disk('public')->delete($oldAtt->file_path);
-                }
-                if ($oldAtt->pdf_path && Storage::disk('public')->exists($oldAtt->pdf_path)) {
-                    Storage::disk('public')->delete($oldAtt->pdf_path);
-                }
+                DocumentStorage::delete($oldAtt->file_path);
+                DocumentStorage::delete($oldAtt->pdf_path);
                 $oldAtt->delete();
             }
         }
@@ -43,11 +38,9 @@ trait HandlesDocumentAttachments
                 continue;
             }
 
-            $originalName = $file->getClientOriginalName();
-            $uniqueId = uniqid();
+            $originalName = DocumentStorage::sanitizeFileName($file->getClientOriginalName(), 'lampiran');
             $subDir = 'attachments/' . date('Y/m');
-            $fileName = time() . '_' . $uniqueId . '_' . $originalName;
-            $path = $file->storeAs($subDir, $fileName, 'public');
+            $path = DocumentStorage::storeUploaded($file, $subDir);
 
             $document->attachments()->create([
                 'uploaded_by' => Auth::id(),

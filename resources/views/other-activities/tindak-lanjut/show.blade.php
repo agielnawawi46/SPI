@@ -26,7 +26,7 @@
                 <span class="badge {{ $document->status_color }}">{{ $document->status_label }}</span>
                 
                 <div class="flex items-center gap-2">
-                    @if($document->status === 'approved')
+                    @if(in_array($document->status, ['ready_for_signature', 'pending_signed_verification', 'approved']))
                         <a href="{{ route('other-activities.tl.pdf', $document) }}" class="btn-primary text-sm bg-red-600 hover:bg-red-700 border-red-600 hover:border-red-700 text-white flex items-center shadow-sm" target="_blank">
                             <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                             Export PDF
@@ -47,82 +47,7 @@
         </div>
     </div>
 
-    {{-- Approval Status Container & QR Code --}}
-    <div class="grid grid-cols-1 {{ ($document->status === 'approved' && $document->qr_code_path) ? 'lg:grid-cols-3' : '' }} gap-4 mb-4">
-        
-        {{-- Approval History --}}
-        @if($document->approvals->isNotEmpty())
-        <div class="card {{ ($document->status === 'approved' && $document->qr_code_path) ? 'lg:col-span-2' : '' }}">
-            <div class="card-body py-3 px-4 overflow-x-auto">
-                <h3 class="text-sm font-semibold text-charcoal mb-3">Riwayat Persetujuan</h3>
-                <div class="flex items-start w-full min-w-[400px]">
-                    @foreach($document->approvals->sortBy('created_at') as $approval)
-                    <div class="relative flex-1 text-center group px-1">
-                        {{-- Connector Line --}}
-                        @if(!$loop->last)
-                        <div class="absolute top-3.5 left-[50%] w-full h-0.5 {{ $approval->action === 'approve' ? 'bg-emerald-400' : 'bg-surface-200' }} z-0 mt-[1px]"></div>
-                        @endif
-
-                        {{-- Step Icon --}}
-                        <div class="relative z-10 mx-auto w-7 h-7 flex items-center justify-center rounded-full border-2 border-white shadow-sm {{ 
-                            $approval->action === 'approve' ? 'bg-emerald-100 text-emerald-600' : 
-                            ($approval->action === 'reject' ? 'bg-red-100 text-red-600' : 'bg-amber-100 text-amber-600') 
-                        }}">
-                            @if($approval->action === 'approve')
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
-                            @elseif($approval->action === 'reject')
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-                            @else
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                            @endif
-                        </div>
-
-                        {{-- Step Info --}}
-                        <div class="mt-2">
-                            <h4 class="text-[11px] font-semibold text-charcoal leading-tight">
-                                Level {{ $approval->approval_level }} &mdash; <span class="capitalize">{{ $approval->approval_role }}</span>
-                            </h4>
-                            <p class="text-[10px] font-bold mt-1 leading-none {{ 
-                                $approval->action === 'approve' ? 'text-emerald-600' : 
-                                ($approval->action === 'reject' ? 'text-red-600' : 'text-amber-600') 
-                            }}">
-                                {{ $approval->action === 'approve' ? 'Disetujui' : ($approval->action === 'reject' ? 'Revisi' : 'Menunggu') }}
-                            </p>
-                            
-                            @if($approval->acted_at)
-                            <p class="text-[10px] text-charcoal-muted mt-1 leading-none">{{ $approval->acted_at->format('d M Y, H:i') }}</p>
-                            @endif
-                        </div>
-                    </div>
-                    @endforeach
-                </div>
-            </div>
-        </div>
-        @endif
-
-        {{-- Approved: Show QR code info --}}
-        @if($document->status === 'approved' && $document->qr_code_path)
-        <div class="card bg-gradient-to-br from-emerald-50 to-emerald-100/60 border border-emerald-200 lg:col-span-1 h-full shadow-sm">
-            <div class="card-body p-4 md:p-5 flex flex-row justify-center items-center gap-4 h-full">
-                <div class="bg-white p-2.5 rounded-xl border border-emerald-200 shadow-sm flex-shrink-0">
-                    <img src="{{ asset('storage/' . $document->qr_code_path) }}" alt="QR Code" class="w-20 h-20 md:w-24 md:h-24 object-contain">
-                </div>
-                <div class="text-left">
-                    <span class="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-100/80 px-2 py-0.5 rounded-full">
-                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
-                        Terverifikasi
-                    </span>
-                    <h3 class="font-bold text-emerald-900 text-sm md:text-base mt-1">Dokumen Resmi</h3>
-                    <p class="text-[11px] text-emerald-700 font-medium">Disahkan: {{ $document->approved_at?->format('d M Y') }}</p>
-                    <a href="{{ route('document.verify', $document->uuid) }}" target="_blank" class="mt-2.5 text-xs font-semibold text-emerald-800 bg-white hover:bg-emerald-50 py-1 px-3 rounded-lg shadow-sm transition-colors border border-emerald-200 inline-flex items-center gap-1.5">
-                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
-                        Cek Sertifikat Digital
-                    </a>
-                </div>
-            </div>
-        </div>
-        @endif
-    </div>
+    @include('partials.signed-document-panel', ['document' => $document, 'pdfRoute' => route('other-activities.tl.pdf', $document)])
 
     {{-- Approval Action Panel --}}
     @php
@@ -135,66 +60,70 @@
     <div class="card border-l-4 border-l-amber-400">
         <div class="card-body p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div>
-                <h3 class="font-semibold text-charcoal">Approve & Teruskan Penugasan ke Auditee</h3>
-                <p class="text-sm text-charcoal-muted mt-1">Selesaikan dokumen dan setujui (generate barcode Auditor) lalu teruskan penugasan tindak lanjut langsung ke masing-masing PIC/Auditee.</p>
+                <h3 class="font-semibold text-charcoal">Terbitkan &amp; Teruskan Penugasan ke Auditee</h3>
+                <p class="text-sm text-charcoal-muted mt-1">Terbitkan dokumen monitoring dan kirimkan tugas tindak lanjut langsung ke masing-masing divisi PIC/Auditee.</p>
             </div>
             <form action="{{ route('approvals.submit', ['type' => 'document', 'id' => $document->id]) }}" method="POST" class="flex-shrink-0">
                 @csrf
-                <button type="submit" class="btn-primary text-sm flex items-center gap-2 shadow-sm"
-                    onclick="return confirm('Apakah Anda yakin menyetujui dokumen ini dan meneruskan penugasan ke seluruh PIC/Auditee?')">
+                <button type="submit" class="btn-primary text-sm flex items-center gap-2 shadow-sm cursor-pointer"
+                    onclick="return confirm('Apakah Anda yakin menerbitkan dokumen ini dan meneruskan penugasan ke seluruh PIC/Auditee?')">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                    Approve & Teruskan ke Auditee
+                    Terbitkan &amp; Teruskan ke Auditee
                 </button>
             </form>
         </div>
     </div>
     @endif
 
-    {{-- KSPI Approval --}}
+    {{-- KSPI Approval (1x approve after ALL followUp items are verified Closed/TDD by Auditor) --}}
     @if($document->status === 'pending_kspi' && ($user->hasRole('kspi') || $user->hasRole('admin')) && $pendingKspi)
     @php
         $totalFollowUps = $document->followUps->count();
-        $uploadedFollowUps = $document->followUps->filter(function($fu) {
-            return ($fu->evidences_count ?? $fu->evidences->count()) > 0;
-        })->count();
-        $allUploaded = $totalFollowUps > 0 && $uploadedFollowUps >= $totalFollowUps;
+        $verifiedFollowUps = $document->followUps->filter(fn($fu) => $fu->isVerifiedBySpi())->count();
+        $allVerified = $totalFollowUps > 0 && $verifiedFollowUps >= $totalFollowUps;
     @endphp
-    <div class="card border-l-4 {{ $allUploaded ? 'border-l-blue-400 bg-blue-50/20' : 'border-l-amber-400 bg-amber-50/20' }}">
+    <div class="card border-l-4 {{ $allVerified ? 'border-l-blue-400 bg-blue-50/20' : 'border-l-amber-400 bg-amber-50/20' }}">
         <div class="card-body p-5">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2">
                 <div>
-                    <h3 class="font-semibold text-charcoal">Tindakan Review & Pengesahan KSPI</h3>
+                    <h3 class="font-semibold text-charcoal">Tindakan Review &amp; Persetujuan KSPI</h3>
                     <p class="text-sm text-charcoal-muted mt-0.5">
-                        @if($allUploaded)
-                            Seluruh PIC ({{ $uploadedFollowUps }}/{{ $totalFollowUps }}) telah mengunggah berkas bukti tindak lanjut. Anda dapat meninjau dan mengesahkan dokumen ini.
+                        @if($allVerified)
+                            Seluruh temuan ({{ $verifiedFollowUps }}/{{ $totalFollowUps }}) telah diverifikasi oleh Auditor SPI. Silakan setujui dokumen agar siap dicetak dan ditandatangani basah.
                         @else
-                            Menunggu pengiriman berkas bukti dari seluruh PIC. Saat ini baru <strong class="text-amber-700 font-bold">{{ $uploadedFollowUps }} dari {{ $totalFollowUps }} PIC</strong> yang telah mengunggah bukti.
+                            Menunggu verifikasi Auditor SPI atas bukti dari seluruh divisi PIC. Saat ini baru <strong class="text-amber-700 font-bold">{{ $verifiedFollowUps }} dari {{ $totalFollowUps }} temuan</strong> yang telah berstatus Closed/TDD.
                         @endif
                     </p>
                 </div>
-                <span class="badge {{ $allUploaded ? 'badge-approved' : 'badge-pending' }} self-start sm:self-auto">
-                    {{ $allUploaded ? 'Siap Disahkan' : 'Menunggu Bukti PIC' }}
+                <span class="badge {{ $allVerified ? 'badge-approved' : 'badge-pending' }} self-start sm:self-auto">
+                    {{ $allVerified ? 'Siap Disetujui KSPI' : 'Menunggu Verifikasi Auditor' }}
                 </span>
             </div>
 
-            @if($allUploaded)
+            @if($allVerified && $user->hasRole('kspi'))
             <div class="mt-3 pt-3 border-t border-surface-200">
-                <form action="{{ route('approvals.action', $pendingKspi) }}" method="POST" class="flex-1">
+                <form action="{{ route('approvals.action', $pendingKspi) }}" method="POST" class="flex-1 space-y-3">
                     @csrf
-                    <textarea name="comments" class="form-textarea w-full mb-3 text-sm" rows="2" placeholder="Catatan persetujuan KSPI (opsional)"></textarea>
+                    <textarea name="comments" class="form-textarea w-full text-sm" rows="2" placeholder="Catatan (opsional untuk setujui, wajib diisi jika meminta revisi)"></textarea>
+                    @error('comments')<p class="form-error">{{ $message }}</p>@enderror
                     <div class="flex flex-col sm:flex-row gap-2">
-                        <button type="submit" name="action" value="approve" class="btn-primary text-sm flex-1 flex items-center justify-center gap-2"
-                            onclick="return confirm('Sahkan dokumen ini? Barcode KSPI Anda akan digenerate dan dokumen akan berstatus resmi (Closed).')">
+                        <button type="submit" name="action" value="approve" class="btn-primary text-sm flex-1 flex items-center justify-center gap-2 cursor-pointer"
+                            onclick="return confirm('Setujui dokumen Monitoring TL ini? Dokumen akan masuk tahap siap cetak untuk tanda tangan basah Auditor & KSPI.')">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
-                            Approve & Sahkan Dokumen (Generate Barcode KSPI)
+                            Setujui Dokumen (Siap Cetak TTD Basah)
+                        </button>
+                        <button type="submit" name="action" value="reject" class="btn-secondary text-red-600 border-red-200 hover:bg-red-50 text-sm flex-1 flex items-center justify-center gap-2 cursor-pointer"
+                            onclick="return confirm('Kembalikan dokumen ini kepada Auditor untuk direvisi?')">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                            Kembalikan (Revisi)
                         </button>
                     </div>
                 </form>
             </div>
-            @else
+            @elseif(!$allVerified)
             <div class="mt-2 p-3 bg-amber-50 rounded-lg border border-amber-200 text-xs text-amber-800 flex items-center gap-2">
                 <svg class="w-4 h-4 flex-shrink-0 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
-                Persetujuan dan Barcode KSPI akan terbuka otomatis setelah semua PIC ({{ $totalFollowUps }} PIC) mengunggah berkas bukti tindak lanjut.
+                Persetujuan 1x oleh KSPI akan terbuka otomatis setelah seluruh temuan ({{ $totalFollowUps }} temuan) diverifikasi Closed/TDD oleh Auditor SPI.
             </div>
             @endif
         </div>
@@ -206,7 +135,7 @@
     @php
         $totalPic = $document->followUps->count();
         $uploadedPic = $document->followUps->filter(fn($fu) => ($fu->evidences_count ?? $fu->evidences->count()) > 0)->count();
-        $closedPic = $document->followUps->where('approval_status', 'approved')->count();
+        $closedPic = $document->followUps->filter(fn($fu) => $fu->isVerifiedBySpi())->count();
         $allClosed = $totalPic > 0 && $closedPic >= $totalPic;
         $allUploaded = $totalPic > 0 && $uploadedPic >= $totalPic;
     @endphp
@@ -218,35 +147,32 @@
                 <h3 class="font-semibold {{ $allClosed ? 'text-emerald-800' : ($allUploaded ? 'text-blue-800' : 'text-charcoal') }} flex items-center gap-2">
                     @if($allClosed)
                         <svg class="w-5 h-5 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                        Semua PIC Telah Selesai (Closed)
+                        Semua Temuan Telah Diverifikasi Auditor (Closed)
                     @elseif($allUploaded)
                         <svg class="w-5 h-5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                         Semua PIC Telah Mengunggah Bukti
                     @else
                         <svg class="w-5 h-5 text-amber-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                        Progres Pengumpulan Bukti Tindak Lanjut
+                        Progres Penyelesaian &amp; Verifikasi Tindak Lanjut
                     @endif
                 </h3>
                 <p class="text-sm {{ $allClosed ? 'text-emerald-700' : 'text-charcoal-muted' }} mt-0.5">
                     @if($allClosed)
-                        Seluruh {{ $totalPic }} PIC sudah mengirimkan bukti dan tindak lanjut telah disahkan KSPI.
-                    @elseif($allUploaded)
-                        Seluruh {{ $totalPic }} PIC sudah mengunggah berkas bukti. Menunggu peninjauan dan persetujuan KSPI.
+                        Seluruh {{ $totalPic }} temuan telah diverifikasi selesai oleh Auditor SPI.
                     @else
-                        Baru <strong class="text-amber-800">{{ $uploadedPic }} dari {{ $totalPic }} PIC</strong> yang mengunggah bukti ({{ $totalPic - $uploadedPic }} PIC belum unggah).
-                        @if($closedPic > 0) · <span class="text-emerald-700 font-medium">{{ $closedPic }} PIC telah Closed</span> @endif
+                        <strong class="text-charcoal">{{ $closedPic }} dari {{ $totalPic }} temuan</strong> telah diverifikasi Closed oleh Auditor SPI ({{ $uploadedPic }}/{{ $totalPic }} PIC telah mengunggah bukti).
                     @endif
                 </p>
             </div>
             {{-- Progress Bar --}}
-            <div class="w-full sm:w-48 flex-shrink-0">
+            <div class="w-full sm:w-52 flex-shrink-0">
                 <div class="flex justify-between text-xs font-medium mb-1">
-                    <span class="{{ $allClosed ? 'text-emerald-700' : 'text-charcoal-muted' }}">{{ $uploadedPic }}/{{ $totalPic }} PIC Kirim</span>
-                    <span class="{{ $allClosed ? 'text-emerald-600' : 'text-primary-600' }} font-bold">{{ $totalPic > 0 ? round(($uploadedPic/$totalPic)*100) : 0 }}%</span>
+                    <span class="{{ $allClosed ? 'text-emerald-700' : 'text-charcoal-muted' }}">{{ $closedPic }}/{{ $totalPic }} Closed</span>
+                    <span class="{{ $allClosed ? 'text-emerald-600' : 'text-primary-600' }} font-bold">{{ $totalPic > 0 ? round(($closedPic/$totalPic)*100) : 0 }}%</span>
                 </div>
                 <div class="w-full bg-surface-200 rounded-full h-2.5 overflow-hidden">
-                    <div class="h-2.5 rounded-full transition-all duration-500 {{ $allClosed ? 'bg-emerald-500' : ($allUploaded ? 'bg-blue-500' : 'bg-amber-400') }}"
-                         style="width: {{ $totalPic > 0 ? round(($uploadedPic/$totalPic)*100) : 0 }}%"></div>
+                    <div class="h-2.5 rounded-full transition-all duration-500 {{ $allClosed ? 'bg-emerald-500' : ($closedPic > 0 ? 'bg-blue-500' : 'bg-amber-400') }}"
+                         style="width: {{ $totalPic > 0 ? round(($closedPic/$totalPic)*100) : 0 }}%"></div>
                 </div>
             </div>
         </div>
@@ -272,14 +198,10 @@
                     <tbody>
                         @foreach($document->followUps as $index => $followUp)
                             @php
-                                // Restrict row visibility based on department for auditees
                                 $user = Auth::user();
                                 $canView = true;
                                 if ($user->hasRole(['manager', 'asman', 'staff'])) {
-                                    $deptId = $user->department_id ?? 1;
-                                    if ($followUp->auditee_department_id !== $deptId && $followUp->assigned_to !== $user->id) {
-                                        $canView = false;
-                                    }
+                                    $canView = $followUp->canBeAccessedByAuditee($user);
                                 }
                             @endphp
                             @if($canView)
@@ -294,23 +216,14 @@
                                     {{ \Carbon\Carbon::parse($followUp->due_date)->format('d M Y') }}
                                 </td>
                                 <td>
-                                    @php
-                                        $evCount = $followUp->evidences_count ?? $followUp->evidences->count();
-                                    @endphp
-                                    @if($followUp->status === 'closed' || $followUp->approval_status === 'approved')
-                                        <span class="badge badge-approved">Closed</span>
-                                    @elseif($followUp->approval_status === 'pending' && $evCount > 0)
-                                        <span class="badge badge-in-progress">Draf (Belum Dikirim)</span>
-                                    @elseif($followUp->approval_status === 'pending' && $evCount === 0)
-                                        <span class="badge badge-draft">Belum Unggah Bukti</span>
-                                    @else
-                                        <span class="badge {{ $followUp->approval_status === 'rejected' ? 'badge-rejected' : 'badge-pending' }}">
-                                            {{ str_replace('_', ' ', $followUp->approval_status) }}
-                                        </span>
-                                    @endif
+                                    <span class="badge {{ $followUp->approval_status_color }}">
+                                        {{ $followUp->approval_status_label }}
+                                    </span>
                                 </td>
                                 <td class="text-right">
-                                    <a href="{{ route('auditee.show', $followUp) }}" class="btn-secondary btn-sm">Detail & Unggah</a>
+                                    <a href="{{ route('auditee.show', $followUp) }}" class="btn-secondary btn-sm">
+                                        {{ $user->hasRole(['auditor', 'kspi', 'admin']) ? 'Lihat & Konfirmasi' : 'Detail & Unggah' }}
+                                    </a>
                                 </td>
                             </tr>
                             @endif
@@ -326,10 +239,7 @@
                         $user = Auth::user();
                         $canView = true;
                         if ($user->hasRole(['manager', 'asman', 'staff'])) {
-                            $deptId = $user->department_id ?? 1;
-                            if ($followUp->auditee_department_id !== $deptId && $followUp->assigned_to !== $user->id) {
-                                $canView = false;
-                            }
+                            $canView = $followUp->canBeAccessedByAuditee($user);
                         }
                     @endphp
                     @if($canView)
@@ -340,20 +250,9 @@
                                     {{ $followUp->finding }}
                                 </h3>
                                 <span class="flex-shrink-0">
-                                    @php
-                                        $evCountMobile = $followUp->evidences_count ?? $followUp->evidences->count();
-                                    @endphp
-                                    @if($followUp->status === 'closed' || $followUp->approval_status === 'approved')
-                                        <span class="badge badge-approved">Closed</span>
-                                    @elseif($followUp->approval_status === 'pending' && $evCountMobile > 0)
-                                        <span class="badge badge-in-progress">Draf</span>
-                                    @elseif($followUp->approval_status === 'pending' && $evCountMobile === 0)
-                                        <span class="badge badge-draft">Belum Unggah</span>
-                                    @else
-                                        <span class="badge {{ $followUp->approval_status === 'rejected' ? 'badge-rejected' : 'badge-pending' }}">
-                                            {{ str_replace('_', ' ', $followUp->approval_status) }}
-                                        </span>
-                                    @endif
+                                    <span class="badge {{ $followUp->approval_status_color }}">
+                                        {{ $followUp->approval_status_label }}
+                                    </span>
                                 </span>
                             </div>
                             
@@ -369,7 +268,9 @@
                             </div>
                         </div>
                         <div class="bg-surface-50 px-4 py-3 flex items-center justify-end border-t border-surface-200">
-                            <a href="{{ route('auditee.show', $followUp) }}" class="btn-secondary btn-sm">Detail & Unggah</a>
+                            <a href="{{ route('auditee.show', $followUp) }}" class="btn-secondary btn-sm">
+                                {{ $user->hasRole(['auditor', 'kspi', 'admin']) ? 'Lihat & Konfirmasi' : 'Detail & Unggah' }}
+                            </a>
                         </div>
                     </div>
                     @endif
@@ -460,11 +361,11 @@
                                     $relatedFollowUp = $picEmail ? ($followUpsByEmail[$picEmail] ?? null) : null;
 
                                     $isClosed = $relatedFollowUp && ($relatedFollowUp->approval_status === 'approved' || $relatedFollowUp->status === 'closed');
-                                    $isOnProgress = $relatedFollowUp && (
-                                        in_array($relatedFollowUp->approval_status, ['pending_asman','pending_manager','pending_auditor','pending_kspi']) ||
-                                        (($relatedFollowUp->evidences_count ?? $relatedFollowUp->evidences->count()) > 0 && !$isClosed)
-                                    );
                                     $isTdd = $relatedFollowUp && $relatedFollowUp->status === 'tdd';
+                                    $isOnProgress = $relatedFollowUp && !$isClosed && !$isTdd && (
+                                        in_array($relatedFollowUp->approval_status, ['pending_asman','pending_manager','pending_auditor','pending_kspi','rejected']) ||
+                                        (($relatedFollowUp->evidences_count ?? $relatedFollowUp->evidences->count()) > 0)
+                                    );
 
                                     // Fallback ke nilai JSON lama jika follow_up belum ada
                                     if (!$relatedFollowUp) {
@@ -522,30 +423,18 @@
             <p class="text-center text-gray-500 flex-grow py-10">Belum ada temuan.</p>
         @endif
 
-        {{-- Barcodes Section --}}
+        {{-- Signature Spaces (TTD Basah) --}}
         <div class="mt-4 flex justify-between w-full">
             <div class="w-1/3 text-center">
-                @if($document->qr_code_path_auditor)
-                    <p class="font-bold mb-2 text-xs uppercase">{{ $document->bidang_tugas ?? ($document->creator->department->name ?? 'AUDITOR') }}</p>
-                    <img src="{{ asset('storage/' . $document->qr_code_path_auditor) }}" alt="QR Auditor" class="w-24 h-24 mx-auto object-contain">
-                    <p class="mt-2 text-xs font-bold underline uppercase">{{ $document->disusun_oleh ?? ($document->creator->name ?? '-') }}</p>
-                @else
-                    <p class="font-bold mb-2 text-xs uppercase">{{ $document->bidang_tugas ?? ($document->creator->department->name ?? 'AUDITOR') }}</p>
-                    <div class="w-24 h-24 mx-auto"></div>
-                    <p class="mt-2 text-xs font-bold underline uppercase">{{ $document->disusun_oleh ?? ($document->creator->name ?? '-') }}</p>
-                @endif
+                <p class="font-bold mb-2 text-xs uppercase">{{ $document->bidang_tugas ?? ($document->creator->department->name ?? 'AUDITOR') }}</p>
+                <div class="w-24 h-24 mx-auto"></div>
+                <p class="mt-2 text-xs font-bold underline uppercase">{{ $document->disusun_oleh ?? ($document->creator->name ?? '-') }}</p>
             </div>
             
             <div class="w-1/3 text-center">
-                @if($document->status === 'approved' && $document->qr_code_path)
-                    <p class="font-bold mb-2 text-xs uppercase">{{ $document->nama_jabatan ?? 'KEPALA SPI' }}</p>
-                    <img src="{{ asset('storage/' . $document->qr_code_path) }}" alt="QR KSPI" class="w-24 h-24 mx-auto object-contain">
-                    <p class="mt-2 text-xs font-bold underline uppercase">{{ $document->nama_kspi ?? (\App\Models\User::role('kspi')->first()?->name ?? 'KSPI') }}</p>
-                @else
-                    <p class="font-bold mb-2 text-xs uppercase">{{ $document->nama_jabatan ?? 'KEPALA SPI' }}</p>
-                    <div class="w-24 h-24 mx-auto"></div>
-                    <p class="mt-2 text-xs font-bold underline uppercase">{{ $document->nama_kspi ?? (\App\Models\User::role('kspi')->first()?->name ?? 'KSPI') }}</p>
-                @endif
+                <p class="font-bold mb-2 text-xs uppercase">{{ $document->nama_jabatan ?? 'KEPALA SPI' }}</p>
+                <div class="w-24 h-24 mx-auto"></div>
+                <p class="mt-2 text-xs font-bold underline uppercase">{{ $document->nama_kspi ?? (\App\Models\User::role('kspi')->first()?->name ?? 'KSPI') }}</p>
             </div>
         </div>
         

@@ -319,15 +319,26 @@ class AssuranceController extends Controller
                 ->update(['is_read' => true, 'read_at' => now()]);
         }
 
-        $document->load(['documentType', 'creator', 'attachments', 'approvals.approver']);
+        $document->load(['documentType', 'creator', 'attachments', 'supportingAttachments.uploader', 'signedDocuments.uploader', 'approvals.approver']);
         return view('assurance.show', compact('document'));
     }
 
     public function verify($uuid)
     {
-        $document = Document::where('uuid', $uuid)
+        $document = Document::with('documentType')
+            ->where('uuid', $uuid)
             ->where('status', 'approved')
             ->firstOrFail();
+
+        $user = Auth::user();
+        if (!$user) {
+            abort(403);
+        }
+
+        if ($user->hasRole(['manager', 'asman', 'staff'])
+            && ($document->documentType?->slug !== 'bak' || !$document->belongsToUserDivision($user))) {
+            abort(403, 'Anda tidak memiliki hak akses ke verifikasi dokumen ini.');
+        }
 
         return view('assurance.verify', compact('document'));
     }

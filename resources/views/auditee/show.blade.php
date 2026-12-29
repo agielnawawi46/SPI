@@ -43,62 +43,44 @@
         </div>
     </div>
 
-    {{-- Riwayat Persetujuan Bukti (Progress) --}}
-    @if($followUp->evidences->count() > 0 && $followUp->approval_status !== 'pending')
+    {{-- Riwayat Persetujuan Bukti (Direct-to-SPI) --}}
+    @if($followUp->evidences->count() > 0 || $followUp->approval_status !== 'pending')
     <div class="card mb-4">
         <div class="card-body py-4 px-4 overflow-x-auto">
-            <h3 class="text-sm font-semibold text-charcoal mb-4">Riwayat Persetujuan Bukti</h3>
+            <h3 class="text-sm font-semibold text-charcoal mb-4">Riwayat Alur Bukti Tindak Lanjut</h3>
             @php
                 $levels = [
-                    1 => ['role' => 'Asman Auditee', 'status' => 'waiting'],
-                    2 => ['role' => 'Manajer Auditee', 'status' => 'waiting'],
-                    3 => ['role' => 'Auditor', 'status' => 'waiting'],
-                    4 => ['role' => 'KSPI', 'status' => 'waiting'],
+                    1 => ['role' => 'Divisi Auditee (Staff / Asman / Manager)', 'status' => 'waiting'],
+                    2 => ['role' => 'Konfirmasi Auditor SPI', 'status' => 'waiting'],
                 ];
-                
-                if ($followUp->approval_status === 'pending_asman') {
-                    $levels[1]['status'] = 'pending';
-                } elseif ($followUp->approval_status === 'pending_manager') {
+
+                if ($followUp->approval_status === 'pending') {
+                    $levels[1]['status'] = $followUp->evidences->count() > 0 ? 'pending' : 'waiting';
+                } elseif (in_array($followUp->approval_status, ['pending_auditor', 'pending_kspi', 'pending_asman', 'pending_manager'])) {
                     $levels[1]['status'] = 'approved';
                     $levels[2]['status'] = 'pending';
-                } elseif ($followUp->approval_status === 'pending_auditor') {
-                    $levels[1]['status'] = 'approved';
-                    $levels[2]['status'] = 'approved';
-                    $levels[3]['status'] = 'pending';
-                } elseif ($followUp->approval_status === 'pending_kspi') {
-                    $levels[1]['status'] = 'approved';
-                    $levels[2]['status'] = 'approved';
-                    $levels[3]['status'] = 'approved';
-                    $levels[4]['status'] = 'pending';
                 } elseif (in_array($followUp->approval_status, ['approved', 'closed']) || $followUp->status === 'closed') {
                     $levels[1]['status'] = 'approved';
                     $levels[2]['status'] = 'approved';
-                    $levels[3]['status'] = 'approved';
-                    $levels[4]['status'] = 'approved';
                 } elseif ($followUp->approval_status === 'rejected') {
-                    // Jika ditolak, set semua previous approved ke approved, dan level berjalan ke rejected
-                    // Agak kompleks, tapi kita tandai saja yang aktif
-                    $lastApproval = $followUp->approvals->last();
-                    if ($lastApproval) {
-                        $levels[$lastApproval->approval_level]['status'] = 'rejected';
-                    } else {
-                        $levels[1]['status'] = 'rejected';
-                    }
+                    $levels[1]['status'] = 'approved';
+                    $levels[2]['status'] = 'rejected';
                 }
+
+                $lastAuditorApproval = $followUp->approvals->where('approval_role', 'auditor')->last()
+                    ?? $followUp->approvals->last();
             @endphp
-            <div class="flex items-start w-full min-w-[400px]">
+            <div class="flex items-start w-full min-w-[360px]">
                 @foreach($levels as $levelNum => $levelData)
                 <div class="relative flex-1 text-center group px-1">
-                    {{-- Connector Line --}}
                     @if(!$loop->last)
                     <div class="absolute top-3.5 left-[50%] w-full h-0.5 {{ $levelData['status'] === 'approved' ? 'bg-emerald-400' : 'bg-surface-200' }} z-0 mt-[1px]"></div>
                     @endif
 
-                    {{-- Step Icon --}}
-                    <div class="relative z-10 mx-auto w-7 h-7 flex items-center justify-center rounded-full border-2 border-white shadow-sm {{ 
-                        $levelData['status'] === 'approved' ? 'bg-emerald-100 text-emerald-600' : 
-                        ($levelData['status'] === 'rejected' ? 'bg-red-100 text-red-600' : 
-                        ($levelData['status'] === 'pending' ? 'bg-amber-100 text-amber-600' : 'bg-surface-100 text-charcoal-muted')) 
+                    <div class="relative z-10 mx-auto w-7 h-7 flex items-center justify-center rounded-full border-2 border-white shadow-sm {{
+                        $levelData['status'] === 'approved' ? 'bg-emerald-100 text-emerald-600' :
+                        ($levelData['status'] === 'rejected' ? 'bg-red-100 text-red-600' :
+                        ($levelData['status'] === 'pending' ? 'bg-amber-100 text-amber-600' : 'bg-surface-100 text-charcoal-muted'))
                     }}">
                         @if($levelData['status'] === 'approved')
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
@@ -109,23 +91,23 @@
                         @endif
                     </div>
 
-                    {{-- Step Info --}}
                     <div class="mt-2">
                         <h4 class="text-[11px] font-semibold text-charcoal leading-tight">
-                            Level {{ $levelNum }} - <span class="capitalize">{{ $levelData['role'] }}</span>
+                            Tahap {{ $levelNum }} &mdash; {{ $levelData['role'] }}
                         </h4>
-                        <p class="text-[10px] font-bold mt-1 leading-none {{ 
-                            $levelData['status'] === 'approved' ? 'text-emerald-600' : 
-                            ($levelData['status'] === 'rejected' ? 'text-red-600' : 
-                            ($levelData['status'] === 'pending' ? 'text-amber-600' : 'text-charcoal-muted')) 
+                        <p class="text-[10px] font-bold mt-1 leading-none {{
+                            $levelData['status'] === 'approved' ? 'text-emerald-600' :
+                            ($levelData['status'] === 'rejected' ? 'text-red-600' :
+                            ($levelData['status'] === 'pending' ? 'text-amber-600' : 'text-charcoal-muted'))
                         }}">
-                            {{ $levelData['status'] === 'approved' ? 'Disetujui' : ($levelData['status'] === 'rejected' ? 'Revisi' : ($levelData['status'] === 'pending' ? 'Menunggu' : '-')) }}
+                            @if($levelNum === 1)
+                                {{ $levelData['status'] === 'approved' ? 'Dikirim ke SPI' : ($levelData['status'] === 'pending' ? 'Draf Tersimpan' : 'Belum Diunggah') }}
+                            @else
+                                {{ $levelData['status'] === 'approved' ? 'Konfirmasi Sah (Closed)' : ($levelData['status'] === 'rejected' ? 'Perlu Revisi' : ($levelData['status'] === 'pending' ? 'Menunggu Konfirmasi' : '-')) }}
+                            @endif
                         </p>
-                        @php
-                            $approvalRecord = $followUp->approvals->where('approval_level', $levelNum)->last();
-                        @endphp
-                        @if($approvalRecord && in_array($levelData['status'], ['approved', 'rejected']))
-                            <p class="text-[9px] text-gray-500 mt-1">{{ \Carbon\Carbon::parse($approvalRecord->acted_at)->format('d/m/Y H:i') }}</p>
+                        @if($levelNum === 2 && $lastAuditorApproval && in_array($levelData['status'], ['approved', 'rejected']) && $lastAuditorApproval->acted_at)
+                            <p class="text-[10px] text-charcoal-muted mt-1">{{ $lastAuditorApproval->approver?->name ?? 'Auditor' }} &bull; {{ \Carbon\Carbon::parse($lastAuditorApproval->acted_at)->format('d/m/Y H:i') }}</p>
                         @endif
                     </div>
                 </div>
@@ -135,60 +117,56 @@
     </div>
     @endif
 
-    {{-- Approval Panel --}}
+    {{-- Approval Panel (Auditor SPI Verification) --}}
     @php
         $user = Auth::user();
-        $canApprove = false;
-        $approvalRoleText = '';
-        $canUploadEvidence = false;
-
-        if ($user->hasRole(['staff', 'admin']) && in_array($followUp->approval_status, ['pending', 'rejected'])) {
-            $canUploadEvidence = true;
-        }
-
-        if ($followUp->approval_status === 'pending_asman' && $user->hasRole(['asman', 'manager'])) {
-            $canApprove = true;
-            $canUploadEvidence = true;
-            $approvalRoleText = $user->hasRole('manager') ? 'Manajer Auditee (Bypass)' : 'Assistant Manager';
-        } elseif ($followUp->approval_status === 'pending_manager' && $user->hasRole('manager')) {
-            $canApprove = true;
-            $canUploadEvidence = true;
-            $approvalRoleText = 'Manajer Auditee';
-        } elseif ($followUp->approval_status === 'pending_auditor' && $user->hasRole('auditor')) {
-            $canApprove = true;
-            $canUploadEvidence = true;
-            $approvalRoleText = 'Auditor';
-        } elseif ($followUp->approval_status === 'pending_kspi' && $user->hasRole('kspi')) {
-            $canApprove = true;
-            $canUploadEvidence = true;
-            $approvalRoleText = 'KSPI';
-        }
+        $isAuditeeRole = $user->hasRole(['staff', 'asman', 'manager']);
+        $canVerifySpi = $user->hasRole(['auditor', 'admin']) && in_array($followUp->approval_status, ['pending_auditor', 'pending_kspi']);
+        $canUploadEvidence = ($isAuditeeRole || $user->hasRole('admin'))
+            && in_array($followUp->approval_status, ['pending', 'rejected']);
+        $canManageDraft = ($isAuditeeRole || $user->hasRole('admin')) && in_array($followUp->approval_status, ['pending', 'rejected']);
     @endphp
 
-    @if($canApprove)
+    @if($canVerifySpi)
     <div class="card border-l-4 border-l-blue-400">
-        <div class="card-body p-5">
-            <h3 class="font-semibold text-charcoal mb-1">Tindakan Persetujuan ({{ $approvalRoleText }})</h3>
-            <p class="text-sm text-charcoal-muted mb-4">Silakan review bukti yang telah diunggah. Apakah bukti tindak lanjut ini sudah memadai?</p>
-            
-            <div class="flex gap-4 items-start">
-                <form action="{{ route('auditee.approve-evidence', $followUp) }}" method="POST" class="inline-block">
+        <div class="card-body p-5 space-y-4">
+            <div>
+                <h3 class="font-semibold text-charcoal mb-1">Konfirmasi Berkas Tindak Lanjut (Auditor SPI)</h3>
+                <p class="text-sm text-charcoal-muted">Periksa pratinjau berkas bukti / scan bertanda tangan basah 2 pihak (Auditee &amp; SPI) yang diunggah oleh divisi Auditee. Konfirmasi sah agar temuan berstatus Closed, atau kembalikan untuk revisi.</p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <form action="{{ route('auditee.approve-evidence', $followUp) }}" method="POST" class="p-4 rounded-xl bg-emerald-50/40 border border-emerald-200 space-y-3">
                     @csrf
-                    <button type="submit" class="btn-primary text-sm flex items-center justify-center gap-2" onclick="return confirm('Apakah Anda yakin menyetujui bukti ini?')">
+                    <label class="form-label text-xs text-emerald-950">Catatan Konfirmasi (Opsional)</label>
+                    <textarea name="comments" class="form-textarea w-full text-sm" rows="2" placeholder="Catatan konfirmasi berkas..."></textarea>
+                    <button type="submit" class="btn-primary text-sm w-full flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 border-emerald-600 cursor-pointer"
+                        onclick="return confirm('Konfirmasi berkas tindak lanjut ini sah dan tandai sebagai Closed?')">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
-                        Setujui Bukti
+                        Konfirmasi Berkas Sah (Closed)
                     </button>
                 </form>
 
+                <form action="{{ route('auditee.reject-evidence', $followUp) }}" method="POST" class="p-4 rounded-xl bg-red-50/40 border border-red-200 space-y-3">
+                    @csrf
+                    <label class="form-label text-xs text-red-950">Catatan Revisi / Penolakan <span class="text-red-500">*</span></label>
+                    <textarea name="notes" class="form-textarea w-full text-sm" rows="2" required placeholder="Jelaskan kekurangan bukti agar divisi Auditee dapat memperbaiki..."></textarea>
+                    @error('notes')<p class="form-error">{{ $message }}</p>@enderror
+                    <button type="submit" class="btn-secondary text-red-600 border-red-200 hover:bg-red-50 text-sm w-full flex items-center justify-center gap-2 cursor-pointer"
+                        onclick="return confirm('Kembalikan bukti ini ke divisi Auditee untuk direvisi?')">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                        Tolak / Minta Revisi
+                    </button>
+                </form>
             </div>
         </div>
     </div>
     @endif
 
     {{-- Status Alert for Auditee --}}
-    @if(in_array($followUp->approval_status, ['pending_manager', 'pending_auditor', 'pending_kspi']))
+    @if(in_array($followUp->approval_status, ['pending_auditor', 'pending_kspi']))
         <div class="alert alert-info">
-            Bukti tindak lanjut telah diunggah dan sedang dalam tahap review ({{ str_replace('_', ' ', $followUp->approval_status) }}).
+            Berkas tindak lanjut bertanda tangan 2 pihak (Auditee &amp; SPI) telah dikirim ke pihak SPI dan sedang menunggu konfirmasi sah dari Auditor SPI. Seluruh Staff, Asman, dan Manager pada divisi terkait dapat memantau berkas di bawah ini.
         </div>
     @endif
     @php
@@ -197,43 +175,60 @@
             ->sortByDesc('acted_at')
             ->first();
     @endphp
-    @if($followUp->approval_status === 'pending' && $lastRejectApproval)
+    @if($followUp->approval_status === 'rejected' || ($followUp->approval_status === 'pending' && $lastRejectApproval))
         <div class="alert alert-error">
-            <p class="font-bold">Bukti ditolak! Silakan unggah ulang bukti.</p>
-            @if($lastRejectApproval->notes)
-                <p class="text-sm mt-1">Catatan penolakan: {{ $lastRejectApproval->notes }}</p>
+            <p class="font-bold">Bukti ditolak oleh Auditor SPI. Silakan perbaiki atau unggah ulang bukti.</p>
+            @if($lastRejectApproval?->comments)
+                <p class="text-sm mt-1">Catatan penolakan: {{ $lastRejectApproval->comments }}</p>
             @elseif($followUp->notes)
                 <p class="text-sm mt-1">Catatan: {{ $followUp->notes }}</p>
             @endif
-            <p class="text-xs text-red-500 mt-1">Ditolak pada: {{ \Carbon\Carbon::parse($lastRejectApproval->acted_at)->translatedFormat('d F Y H:i') }}</p>
+            @if($lastRejectApproval?->acted_at)
+                <p class="text-xs text-red-500 mt-1">Ditolak pada: {{ \Carbon\Carbon::parse($lastRejectApproval->acted_at)->translatedFormat('d F Y H:i') }}</p>
+            @endif
         </div>
     @endif
 
     {{-- Upload Bukti --}}
     @if($canUploadEvidence)
     <div class="card mb-8">
-        <div class="card-header"><h2 class="card-title">Unggah Bukti Tindak Lanjut</h2></div>
+        <div class="card-header">
+            <h2 class="card-title">Unggah Berkas Tindak Lanjut</h2>
+        </div>
         <div class="card-body">
             <form action="{{ route('auditee.upload-evidence', $followUp) }}" method="POST" enctype="multipart/form-data">
                 @csrf
                 <div class="space-y-4">
                     <x-file-upload 
                         name="files"
-                        label="Unggah Berkas Bukti"
+                        label="Unggah Berkas Final / Scan Bertanda Tangan 2 Pihak (Auditee &amp; SPI)"
                         badge="Wajib"
                         :multiple="true"
                         accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg"
-                        hint="Pilih satu atau beberapa berkas bukti tindak lanjut (PDF, Word, Excel, Gambar - Ukuran bebas / tanpa batas)"
+                        hint="Selesaikan tanda tangan basah oleh Auditee (Staff/Asman/Manager) &amp; pihak SPI terlebih dahulu di luar sistem bila berkas memerlukan TTD 2 pihak, lalu unggah scan finalnya agar Auditor SPI cukup mengonfirmasi tanpa perlu mengunduh &amp; tanda tangan ulang. (Tersedia bagi Staff, Asman, &amp; Manager satu divisi.)"
                         :required="true"
                     />
+                    @error('files')<p class="form-error">{{ $message }}</p>@enderror
 
                     <div class="form-group">
                         <label class="form-label font-medium text-charcoal">Deskripsi / Keterangan Bukti (Opsional)</label>
                         <textarea name="description" class="form-textarea" rows="2" placeholder="Jelaskan keterangan bukti yang diunggah..."></textarea>
                     </div>
 
-                    <div class="flex justify-end">
-                        <button type="submit" class="btn-primary">Unggah Bukti</button>
+                    <div class="flex flex-col sm:flex-row justify-end gap-2">
+                        @if($canManageDraft)
+                        <button type="submit" name="submit_action" value="draft" class="btn-secondary text-sm cursor-pointer">
+                            Simpan sebagai Draf
+                        </button>
+                        <button type="submit" name="submit_action" value="send" class="btn-primary text-sm cursor-pointer"
+                            onclick="return confirm('Unggah berkas dan langsung kirim ke pihak SPI untuk diverifikasi?')">
+                            Unggah &amp; Langsung Kirim ke SPI
+                        </button>
+                        @else
+                        <button type="submit" name="submit_action" value="draft" class="btn-primary text-sm cursor-pointer">
+                            Unggah Berkas
+                        </button>
+                        @endif
                     </div>
                 </div>
             </form>
@@ -279,19 +274,15 @@
                         </div>
                     </div>
                     <div class="flex items-center gap-1.5 flex-shrink-0 self-end sm:self-center">
-                        @if($evidence->pdf_path)
-                            <a href="{{ asset('storage/' . $evidence->pdf_path) }}" target="_blank" class="btn-icon bg-primary-500 text-white hover:bg-primary-400 hover:opacity-90 shadow-sm transition-all" title="Lihat Dokumen">
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
-                            </a>
-                        @elseif(in_array($ext, ['pdf', 'png', 'jpg', 'jpeg']))
-                            <a href="{{ asset('storage/' . $evidence->file_path) }}" target="_blank" class="btn-icon bg-primary-500 text-white hover:bg-primary-400 hover:opacity-90 shadow-sm transition-all" title="Lihat Dokumen">
+                        @if($evidence->pdf_path || in_array($ext, ['pdf', 'png', 'jpg', 'jpeg']))
+                            <a href="{{ route('auditee.view-evidence', $evidence) }}" target="_blank" class="btn-icon bg-primary-500 text-white hover:bg-primary-400 hover:opacity-90 shadow-sm transition-all" title="Lihat Dokumen">
                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
                             </a>
                         @endif
-                        <a href="{{ asset('storage/' . $evidence->file_path) }}" download class="btn-icon bg-emerald-600 text-white hover:bg-emerald-500 hover:opacity-90 shadow-sm transition-all" title="Unduh Dokumen">
+                        <a href="{{ route('auditee.download-evidence', $evidence) }}" class="btn-icon bg-emerald-600 text-white hover:bg-emerald-500 hover:opacity-90 shadow-sm transition-all" title="Unduh Dokumen">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
                         </a>
-                        @if(Auth::user()->hasRole(['staff', 'admin']) && in_array($followUp->approval_status, ['pending', 'rejected']))
+                        @if($canManageDraft)
                         <form action="{{ route('auditee.delete-evidence', $evidence) }}" method="POST" class="inline-block m-0" onsubmit="return confirm('Apakah Anda yakin ingin menghapus file {{ addslashes($evidence->file_name ?? 'draft ini') }}?')">
                             @csrf
                             @method('DELETE')
@@ -305,17 +296,17 @@
                 @endforeach
             </div>
 
-            {{-- Submit Evidence Button --}}
-            @if(Auth::user()->hasRole(['staff', 'admin']) && in_array($followUp->approval_status, ['pending', 'rejected']) && $followUp->evidences->count() > 0)
+            {{-- Submit Evidence Button (for remaining drafts) --}}
+            @if($canManageDraft && $followUp->evidences->count() > 0)
                 <div class="mt-6 pt-4 border-t border-surface-200">
                     <form action="{{ route('auditee.submit-evidence', $followUp) }}" method="POST">
                         @csrf
                         <div class="alert alert-warning mb-4">
-                            <strong>Perhatian:</strong> Pastikan semua file bukti (draft) sudah Anda unggah. Setelah Anda klik "Kirim Tindak Lanjut" di bawah ini, bukti akan diteruskan ke Asman/Manajer untuk disetujui dan Anda tidak dapat mengubah file lagi.
+                            <strong>Perhatian:</strong> Setelah Anda klik "Kirim ke SPI" di bawah ini, berkas bukti akan diteruskan langsung ke Auditor SPI untuk diverifikasi (dan dapat dipantau oleh Asman &amp; Manager divisi Anda).
                         </div>
-                        <button type="submit" class="btn-primary w-full md:w-auto shadow-sm" onclick="return confirm('Kirim tindak lanjut ini untuk disetujui atasan Anda?')">
+                        <button type="submit" class="btn-primary w-full md:w-auto shadow-sm cursor-pointer" onclick="return confirm('Kirim tindak lanjut ini langsung ke pihak SPI untuk diverifikasi?')">
                             <svg class="w-4 h-4 mr-1.5 inline-block" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/></svg>
-                            Kirim Tindak Lanjut
+                            Kirim ke SPI
                         </button>
                     </form>
                 </div>

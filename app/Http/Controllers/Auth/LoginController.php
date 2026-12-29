@@ -21,6 +21,10 @@ class LoginController extends Controller
 
     public function login(Request $request): RedirectResponse
     {
+        if (!config('auth.allow_password_login', false)) {
+            abort(403, 'Login manual dengan password dinonaktifkan. Silakan masuk menggunakan Akun Google (@peb.co.id).');
+        }
+
         $credentials = $request->validate([
             'email'    => ['required', 'email'],
             'password' => ['required'],

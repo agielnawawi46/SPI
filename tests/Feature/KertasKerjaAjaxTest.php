@@ -27,6 +27,7 @@ class KertasKerjaAjaxTest extends TestCase
         parent::setUp();
 
         Storage::fake('public');
+        Storage::fake('local');
 
         $dept = Department::create([
             'name' => 'SPI',

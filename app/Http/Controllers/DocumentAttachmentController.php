@@ -4,37 +4,109 @@ namespace App\Http\Controllers;
 
 use App\Models\Document;
 use App\Models\DocumentAttachment;
-use Illuminate\Support\Facades\Storage;
+use App\Models\User;
+use App\Support\DocumentStorage;
+use Illuminate\Support\Facades\Auth;
 
 class DocumentAttachmentController extends Controller
 {
+    /**
+     * Authorize view/download access for a document and its attachments.
+     */
+    protected function authorizeDocumentRead(Document $document): void
+    {
+        $user = Auth::user();
+        if (!$user) {
+            abort(403);
+        }
+
+        if ($user->hasRole(['admin', 'kspi', 'auditor', 'direktur', 'komisaris'])) {
+            return;
+        }
+
+        $document->loadMissing('documentType');
+        $slug = $document->documentType?->slug;
+
+        if ($slug === 'bak' && $user->hasRole(['manager', 'asman', 'staff']) && $document->belongsToUserDivision($user)) {
+            return;
+        }
+
+        if ($slug === 'monitoring-tl' && $user->hasRole(['manager', 'asman', 'staff'])
+            && $document->followUps()->visibleToAuditee($user)->exists()) {
+            return;
+        }
+
+        abort(403, 'Anda tidak memiliki hak akses untuk melihat atau mengunduh berkas ini.');
+    }
+
+    /**
+     * Authorize attachment deletion according to role and document workflow status.
+     */
+    protected function authorizeAttachmentDestroy(Document $document): void
+    {
+        $user = Auth::user();
+        if (!$user) {
+            abort(403);
+        }
+
+        if ($user->hasRole('admin')) {
+            return;
+        }
+
+        if ($user->hasRole('komisaris')) {
+            abort(403, 'Akun Komisaris hanya memiliki hak baca.');
+        }
+
+        $document->loadMissing('documentType');
+        $typeSlug = $document->documentType?->slug;
+        $isLockedDigital = in_array($typeSlug, Document::DIGITAL_WORKFLOW_SLUGS, true)
+            && in_array($document->status, [
+                Document::STATUS_READY_FOR_SIGNATURE,
+                Document::STATUS_PENDING_SIGNED_VERIFICATION,
+                Document::STATUS_APPROVED,
+            ], true);
+
+        if ($isLockedDigital) {
+            abort(403, 'Dokumen yang sudah masuk tahap TTD basah atau Closed tidak dapat diubah lampirannya.');
+        }
+
+        if ($user->hasRole(['auditor', 'kspi'])) {
+            return;
+        }
+
+        if ($user->hasRole(['manager', 'asman', 'staff']) && $document->canBeEditedBy($user)) {
+            return;
+        }
+
+        if ($user->hasRole('direktur') && $document->canBeEditedBy($user)) {
+            return;
+        }
+
+        abort(403, 'Anda tidak memiliki hak akses untuk menghapus berkas lampiran ini.');
+    }
+
     /**
      * Preview / Stream attachment file in browser.
      */
     public function view(DocumentAttachment $attachment)
     {
+        if ($attachment->document) {
+            $this->authorizeDocumentRead($attachment->document);
+        } elseif (!Auth::user()?->hasRole(['admin', 'kspi', 'auditor', 'direktur', 'komisaris'])) {
+            abort(403);
+        }
         // Prefer converted PDF if available so browser can render it inline
-        $hasPdf = $attachment->pdf_path && Storage::disk('public')->exists($attachment->pdf_path);
+        $hasPdf = $attachment->pdf_path && DocumentStorage::exists($attachment->pdf_path);
         $filePath = $hasPdf ? $attachment->pdf_path : $attachment->file_path;
         $fileName = $hasPdf ? pathinfo($attachment->file_name, PATHINFO_FILENAME) . '.pdf' : $attachment->file_name;
 
-        if (!$filePath || !Storage::disk('public')->exists($filePath)) {
+        if (!$filePath || !DocumentStorage::exists($filePath)) {
             return back()->with('error', 'Berkas fisik tidak ditemukan di server.');
         }
 
-        $ext = strtolower(pathinfo($filePath, PATHINFO_EXTENSION));
-        $isInline = $hasPdf || in_array($ext, ['pdf', 'png', 'jpg', 'jpeg']);
+        $mimeType = $hasPdf ? 'application/pdf' : ($attachment->file_type ?? DocumentStorage::mimeType($filePath));
 
-        $mimeType = $hasPdf ? 'application/pdf' : ($attachment->file_type ?? Storage::disk('public')->mimeType($filePath) ?? 'application/octet-stream');
-
-        return Storage::disk('public')->response(
-            $filePath,
-            $fileName,
-            [
-                'Content-Type' => $mimeType,
-                'Content-Disposition' => ($isInline ? 'inline' : 'attachment') . '; filename="' . addslashes($fileName) . '"'
-            ]
-        );
+        return DocumentStorage::responseInline($filePath, $fileName, $mimeType);
     }
 
     /**
@@ -42,11 +114,16 @@ class DocumentAttachmentController extends Controller
      */
     public function download(DocumentAttachment $attachment)
     {
-        if (!$attachment->file_path || !Storage::disk('public')->exists($attachment->file_path)) {
+        if ($attachment->document) {
+            $this->authorizeDocumentRead($attachment->document);
+        } elseif (!Auth::user()?->hasRole(['admin', 'kspi', 'auditor', 'direktur', 'komisaris'])) {
+            abort(403);
+        }
+        if (!$attachment->file_path || !DocumentStorage::exists($attachment->file_path)) {
             return back()->with('error', 'Berkas fisik tidak ditemukan di server.');
         }
 
-        return Storage::disk('public')->download(
+        return DocumentStorage::download(
             $attachment->file_path,
             $attachment->file_name
         );
@@ -57,6 +134,7 @@ class DocumentAttachmentController extends Controller
      */
     public function downloadDocument(Document $document)
     {
+        $this->authorizeDocumentRead($document);
         $attachments = $document->attachments()->get();
 
         if ($attachments->isEmpty()) {
@@ -65,8 +143,8 @@ class DocumentAttachmentController extends Controller
 
         if ($attachments->count() === 1) {
             $single = $attachments->first();
-            if ($single->file_path && Storage::disk('public')->exists($single->file_path)) {
-                return Storage::disk('public')->download($single->file_path, $single->file_name);
+            if ($single->file_path && DocumentStorage::exists($single->file_path)) {
+                return DocumentStorage::download($single->file_path, $single->file_name);
             }
             return redirect()->back()->with('error', 'File tidak ditemukan di server.');
         }
@@ -85,19 +163,17 @@ class DocumentAttachmentController extends Controller
             $addedCount = 0;
 
             foreach ($attachments as $att) {
-                if ($att->file_path && Storage::disk('public')->exists($att->file_path)) {
-                    $realPath = storage_path('app/public/' . $att->file_path);
-                    if (file_exists($realPath)) {
-                        $name = $att->file_name;
-                        if (in_array($name, $usedNames)) {
-                            $ext = pathinfo($name, PATHINFO_EXTENSION);
-                            $base = pathinfo($name, PATHINFO_FILENAME);
-                            $name = $base . '_' . ($addedCount + 1) . ($ext ? '.' . $ext : '');
-                        }
-                        $usedNames[] = $name;
-                        $zip->addFile($realPath, $name);
-                        $addedCount++;
+                $realPath = DocumentStorage::realPath($att->file_path);
+                if ($realPath) {
+                    $name = DocumentStorage::sanitizeFileName($att->file_name);
+                    if (in_array($name, $usedNames)) {
+                        $ext = pathinfo($name, PATHINFO_EXTENSION);
+                        $base = pathinfo($name, PATHINFO_FILENAME);
+                        $name = $base . '_' . ($addedCount + 1) . ($ext ? '.' . $ext : '');
                     }
+                    $usedNames[] = $name;
+                    $zip->addFile($realPath, $name);
+                    $addedCount++;
                 }
             }
             $zip->close();
@@ -116,17 +192,20 @@ class DocumentAttachmentController extends Controller
             abort(404);
         }
 
-        if ($attachment->file_path && Storage::disk('public')->exists($attachment->file_path)) {
-            Storage::disk('public')->delete($attachment->file_path);
+        $this->authorizeAttachmentDestroy($document);
+
+        if ($attachment->category === DocumentAttachment::CATEGORY_SIGNED_DOCUMENT
+            && in_array($document->status, [Document::STATUS_PENDING_SIGNED_VERIFICATION, Document::STATUS_APPROVED])) {
+            return back()->withErrors('Berkas bertanda tangan basah yang sedang diverifikasi atau sudah Closed tidak dapat dihapus.');
         }
-        if ($attachment->pdf_path && Storage::disk('public')->exists($attachment->pdf_path)) {
-            Storage::disk('public')->delete($attachment->pdf_path);
-        }
+
+        DocumentStorage::delete($attachment->file_path);
+        DocumentStorage::delete($attachment->pdf_path);
         $attachment->delete();
 
-        // Jika semua berkas lampiran sudah terhapus (kosong), kembalikan status ke Draft
-        if ($document->attachments()->count() === 0 && $document->status !== 'draft') {
-            $document->update(['status' => 'draft']);
+        // Jika semua berkas lampiran pendukung sudah terhapus pada dokumen non-digital, kembalikan ke Draft
+        if (!$document->isDigitalFormWorkflow() && $document->supportingAttachments()->count() === 0 && $document->status !== Document::STATUS_DRAFT) {
+            $document->update(['status' => Document::STATUS_DRAFT]);
 
             // Jika dokumen terkait dengan PKPT utama, sinkronkan juga model PKPT
             if ($document->pkpt_id && $document->pkpt) {

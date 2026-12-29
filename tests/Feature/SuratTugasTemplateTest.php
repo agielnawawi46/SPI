@@ -58,6 +58,7 @@ class SuratTugasTemplateTest extends TestCase
         $auditor = User::create([
             'name' => 'Auditor Template Tester',
             'email' => 'auditor.template@example.com',
+            'nip' => 'AUD-TPL-1',
             'password' => Hash::make('password'),
             'is_active' => true,
         ]);
@@ -98,6 +99,7 @@ class SuratTugasTemplateTest extends TestCase
         $auditor = User::create([
             'name' => 'Auditor Prepopulate Tester',
             'email' => 'auditor.prepopulate@example.com',
+            'nip' => 'AUD-TPL-2',
             'password' => Hash::make('password'),
             'is_active' => true,
         ]);
@@ -130,6 +132,7 @@ class SuratTugasTemplateTest extends TestCase
         $staff = User::create([
             'name' => 'Staff Without Permission',
             'email' => 'staff.unauthorized@example.com',
+            'nip' => 'STF-UNAUTH-1',
             'password' => Hash::make('password'),
             'is_active' => true,
         ]);
@@ -149,6 +152,7 @@ class SuratTugasTemplateTest extends TestCase
         $auditor = User::create([
             'name' => 'Auditor Closing Tester',
             'email' => 'auditor.closing@example.com',
+            'nip' => 'AUD-TPL-3',
             'password' => Hash::make('password'),
             'is_active' => true,
         ]);
@@ -187,6 +191,7 @@ class SuratTugasTemplateTest extends TestCase
         $auditor = User::create([
             'name' => 'Auditor Closing Prepopulate Tester',
             'email' => 'auditor.closingpre@example.com',
+            'nip' => 'AUD-TPL-4',
             'password' => Hash::make('password'),
             'is_active' => true,
         ]);
@@ -216,6 +221,7 @@ class SuratTugasTemplateTest extends TestCase
         $auditor = User::create([
             'name' => 'Auditor Schedule Tester',
             'email' => 'auditor.schedule@example.com',
+            'nip' => 'AUD-TPL-5',
             'password' => Hash::make('password'),
             'is_active' => true,
         ]);
@@ -255,6 +261,7 @@ class SuratTugasTemplateTest extends TestCase
         $auditor = User::create([
             'name' => 'Auditor Update Tester',
             'email' => 'auditor.update@example.com',
+            'nip' => 'AUD-TPL-6',
             'password' => Hash::make('password'),
             'is_active' => true,
         ]);
@@ -297,6 +304,7 @@ class SuratTugasTemplateTest extends TestCase
         $auditor = User::create([
             'name' => 'Auditor QA Header Tester',
             'email' => 'auditor.qaheader@example.com',
+            'nip' => 'AUD-TPL-7',
             'password' => Hash::make('password'),
             'is_active' => true,
         ]);
@@ -335,6 +343,7 @@ class SuratTugasTemplateTest extends TestCase
         $auditor = User::create([
             'name' => 'Auditor QA Closing Tester',
             'email' => 'auditor.qaclosing@example.com',
+            'nip' => 'AUD-TPL-8',
             'password' => Hash::make('password'),
             'is_active' => true,
         ]);
@@ -369,6 +378,7 @@ class SuratTugasTemplateTest extends TestCase
         $auditor = User::create([
             'name' => 'Auditor QA Prepopulate Tester',
             'email' => 'auditor.qapre@example.com',
+            'nip' => 'AUD-TPL-9',
             'password' => Hash::make('password'),
             'is_active' => true,
         ]);
@@ -409,6 +419,7 @@ class SuratTugasTemplateTest extends TestCase
         $auditor = User::create([
             'name' => 'Auditor QA Schedule Tester',
             'email' => 'auditor.qasched@example.com',
+            'nip' => 'AUD-TPL-10',
             'password' => Hash::make('password'),
             'is_active' => true,
         ]);

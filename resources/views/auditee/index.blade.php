@@ -111,15 +111,9 @@
                                     {{ \Carbon\Carbon::parse($fu->due_date)->format('d M Y') }}
                                 </td>
                                 <td>
-                                    @if($fu->approval_status === 'pending' && $fu->evidences_count > 0)
-                                        <span class="badge badge-in-progress">Draf (Belum Dikirim)</span>
-                                    @elseif($fu->status === 'closed' || $fu->approval_status === 'approved')
-                                        <span class="badge badge-approved">Closed</span>
-                                    @else
-                                        <span class="badge {{ $fu->approval_status === 'rejected' ? 'badge-rejected' : 'badge-pending' }}">
-                                            {{ ucwords(str_replace('_', ' ', $fu->approval_status)) }}
-                                        </span>
-                                    @endif
+                                    <span class="badge {{ $fu->approval_status_color }}">
+                                        {{ $fu->approval_status_label }}
+                                    </span>
                                 </td>
                                 <td class="text-right">
                                     <div class="flex items-center justify-end gap-2">
@@ -158,15 +152,9 @@
                                 </a>
                             </h3>
                             <span class="flex-shrink-0">
-                                @if($fu->approval_status === 'pending' && $fu->evidences_count > 0)
-                                    <span class="badge badge-in-progress">Draf</span>
-                                @elseif($fu->status === 'closed' || $fu->approval_status === 'approved')
-                                    <span class="badge badge-approved">Closed</span>
-                                @else
-                                    <span class="badge {{ $fu->approval_status === 'rejected' ? 'badge-rejected' : 'badge-pending' }}">
-                                        {{ ucwords(str_replace('_', ' ', $fu->approval_status)) }}
-                                    </span>
-                                @endif
+                                <span class="badge {{ $fu->approval_status_color }}">
+                                    {{ $fu->approval_status_label }}
+                                </span>
                             </span>
                         </div>
                         

@@ -33,10 +33,8 @@ class AdvisoryController extends Controller
             abort(403, 'Anda tidak memiliki hak akses ke halaman ini.');
         }
         if ($user->hasRole(['manager', 'asman', 'staff'])) {
-            $query->where(function ($q) use ($user) {
-                $q->where('created_by', $user->id)
-                  ->orWhere('auditee_id', $user->id);
-            });
+            $query->whereHas('documentType', fn($q) => $q->where('slug', '!=', 'lap-konsultasi'))
+                  ->visibleToDivision($user);
         }
             
         $documents = $query->latest()->paginate(10);
@@ -107,13 +105,21 @@ class AdvisoryController extends Controller
         }
 
         $selectedType = DocumentType::find($request->document_type_id);
-        $status = ($selectedType && !$selectedType->requires_approval) ? 'approved' : 'draft';
+        $status = ($selectedType && !$selectedType->requires_approval) ? Document::STATUS_APPROVED : Document::STATUS_DRAFT;
+
+        $departmentId = null;
+        if ($user->hasRole(['manager', 'asman', 'staff']) && $user->department_id) {
+            $departmentId = $user->department_id;
+        } elseif ($request->filled('auditee_id')) {
+            $departmentId = \App\Models\User::find($request->auditee_id)?->department_id;
+        }
 
         $document = Document::create([
             'title'                  => $request->title,
             'document_type_id'       => $request->document_type_id,
             'content'                => '',
             'created_by'             => Auth::id(),
+            'department_id'          => $departmentId,
             'status'                 => $status,
             'judul_dokumen'          => $request->judul_dokumen,
             'auditee'                => $request->auditee,
@@ -145,13 +151,13 @@ class AdvisoryController extends Controller
     public function show(Document $document)
     {
         $user = Auth::user();
-        $document->load(['documentType', 'creator', 'attachments', 'approvals.approver']);
+        $document->load(['documentType', 'creator', 'department', 'auditeeUser', 'attachments', 'supportingAttachments.uploader', 'signedDocuments.uploader', 'approvals.approver']);
 
         if ($user->hasRole(['manager', 'asman', 'staff'])) {
-            if ($document->documentType->slug === 'lap-konsultasi') {
+            if ($document->documentType?->slug === 'lap-konsultasi') {
                 abort(403, 'Anda tidak memiliki hak akses ke dokumen Laporan Konsultasi.');
             }
-            if ($document->created_by !== $user->id && $document->auditee_id !== $user->id) {
+            if (!$document->belongsToUserDivision($user)) {
                 abort(403, 'Anda tidak memiliki hak akses ke dokumen ini.');
             }
         }
@@ -169,7 +175,14 @@ class AdvisoryController extends Controller
 
     public function exportPdf(Document $document)
     {
-        $document->load(['documentType']);
+        $document->load(['documentType', 'creator']);
+        $user = Auth::user();
+
+        if ($user->hasRole(['manager', 'asman', 'staff'])
+            && ($document->documentType?->slug !== 'bak' || !$document->belongsToUserDivision($user))) {
+            abort(403, 'Anda tidak memiliki hak akses untuk mengunduh PDF dokumen ini.');
+        }
+
         $typeSlug = $document->documentType?->slug;
 
         if ($typeSlug === 'bak') {
@@ -248,6 +261,10 @@ class AdvisoryController extends Controller
             $updateData['footer_image'] = $request->file('footer_image')->store('footers', 'public');
         }
         
+        if (!$document->department_id && $request->filled('auditee_id')) {
+            $updateData['department_id'] = \App\Models\User::find($request->auditee_id)?->department_id;
+        }
+
         if (!empty($updateData)) {
             $document->update($updateData);
         }

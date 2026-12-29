@@ -75,7 +75,7 @@ class PerformanceReportController extends Controller
                 ->update(['is_read' => true, 'read_at' => now()]);
         }
 
-        $document->load(['documentType', 'creator', 'attachments', 'approvals.approver']);
+        $document->load(['documentType', 'creator', 'attachments', 'supportingAttachments.uploader', 'signedDocuments.uploader', 'approvals.approver']);
         return view('performance-reports.show', compact('document'));
     }
 

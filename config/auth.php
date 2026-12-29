@@ -20,6 +20,8 @@ return [
         'passwords' => env('AUTH_PASSWORD_BROKER', 'users'),
     ],
 
+    'allow_password_login' => env('ALLOW_PASSWORD_LOGIN', false),
+
     /*
     |--------------------------------------------------------------------------
     | Authentication Guards

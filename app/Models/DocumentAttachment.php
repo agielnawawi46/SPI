@@ -7,9 +7,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class DocumentAttachment extends Model
 {
+    public const CATEGORY_SUPPORTING = 'supporting';
+    public const CATEGORY_SIGNED_DOCUMENT = 'signed_document';
+
     protected $fillable = [
         'document_id', 'uploaded_by', 'file_name',
-        'file_path', 'pdf_path', 'file_type', 'file_size', 'description',
+        'file_path', 'pdf_path', 'file_type', 'file_size', 'description', 'category',
     ];
 
     public function document(): BelongsTo

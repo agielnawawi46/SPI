@@ -43,18 +43,9 @@ class DashboardController extends Controller
     {
         $query = \App\Models\FollowUp::query();
 
-        // Auditee can only see their department and sub-department follow-ups
-        if ($user->isAuditee() && $user->department_id) {
-            $dept = $user->department;
-            if ($dept) {
-                $allowedIds = array_unique(array_merge(
-                    $dept->getAllChildIds(),   // includes self + all children
-                    $dept->getAllParentIds()   // includes self + all parents
-                ));
-                $query->whereIn('auditee_department_id', $allowedIds);
-            } else {
-                $query->where('auditee_department_id', $user->department_id);
-            }
+        // Auditee can only see their department/hierarchy follow-ups
+        if ($user->isAuditee()) {
+            $query->visibleToAuditee($user);
         }
 
         $total      = (clone $query)->count();
@@ -130,6 +121,11 @@ class DashboardController extends Controller
         // ── 1. Search Documents ────────────────────────
         $docQuery = Document::with(['documentType', 'creator'])
             ->whereNull('deleted_at');
+
+        if ($user->isAuditee()) {
+            $docQuery->whereHas('documentType', fn($q2) => $q2->where('slug', '!=', 'lap-konsultasi'))
+                     ->visibleToDivision($user);
+        }
 
         // Module filter untuk Documents
         if ($module === 'pkpt') {

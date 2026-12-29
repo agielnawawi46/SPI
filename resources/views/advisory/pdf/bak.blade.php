@@ -275,21 +275,13 @@
                 <td>
                     <p style="margin-top: 0; margin-bottom: 0;">&nbsp;</p>
                     <p style="margin-top: 5px; margin-bottom: 30px;">Kepala Satuan Pengawasan Intern</p>
-                    <div style="height: 70px;">
-                        @if($document->qr_code_path)
-                            <img src="{{ public_path('storage/' . $document->qr_code_path) }}" alt="QR Code KSPI" style="height: 70px; width: 70px;">
-                        @endif
-                    </div>
+                    <div style="height: 70px;"></div>
                     <p class="font-bold uppercase" style="margin-top: 10px; margin-bottom: 0;">{{ $document->nama_kspi ?? '' }}</p>
                 </td>
                 <td>
                     <p style="margin-top: 0; margin-bottom: 0;">Batam, {{ $document->created_at->format('d F Y') }}</p>
                     <p style="margin-top: 5px; margin-bottom: 30px;">Pimpinan Klien</p>
-                    <div style="height: 70px;">
-                        @if($document->qr_code_path_auditee)
-                            <img src="{{ public_path('storage/' . $document->qr_code_path_auditee) }}" alt="QR Code Auditee" style="height: 70px; width: 70px;">
-                        @endif
-                    </div>
+                    <div style="height: 70px;"></div>
                     <p class="font-bold uppercase" style="margin-top: 10px; margin-bottom: 0;">{{ $document->nama_pimpinan_klien ?? (explode('/', $document->nama_jabatan)[0] ?? '______________________') }}</p>
                 </td>
             </tr>

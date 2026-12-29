@@ -19,9 +19,14 @@ class OtherActivityController extends Controller
     {
         $user = Auth::user();
 
-        // Auto-sync: Pastikan dokumen monitoring-tl yang sudah diajukan memiliki data follow_ups
+        // Auto-sync: Pastikan dokumen monitoring-tl yang sudah diterbitkan memiliki data follow_ups
         $unsyncedDocs = Document::whereHas('documentType', fn($q) => $q->where('slug', 'monitoring-tl'))
-            ->whereIn('status', ['pending_kspi', 'approved'])
+            ->whereIn('status', [
+                Document::STATUS_PENDING_KSPI,
+                Document::STATUS_READY_FOR_SIGNATURE,
+                Document::STATUS_PENDING_SIGNED_VERIFICATION,
+                Document::STATUS_APPROVED,
+            ])
             ->doesntHave('followUps')
             ->get();
 
@@ -35,18 +40,14 @@ class OtherActivityController extends Controller
             });
 
         if ($user->hasRole(['manager', 'asman', 'staff'])) {
-            $deptId = $user->department_id;
-            abort_if(!$deptId, 403, 'Akun Anda belum ditetapkan ke departemen. Hubungi administrator.');
-            $dept = $user->department;
-            $allowedIds = $dept ? array_unique(array_merge($dept->getAllChildIds(), $dept->getAllParentIds())) : [$deptId];
-            $userEmail = strtolower(trim($user->email));
+            abort_if(!$user->department_id, 403, 'Akun Anda belum ditetapkan ke departemen. Hubungi administrator.');
 
-            $query->whereIn('status', ['approved', 'pending_kspi'])
-                  ->whereHas('followUps', function($q) use ($allowedIds, $user, $userEmail) {
-                      $q->whereIn('auditee_department_id', $allowedIds)
-                        ->orWhere('assigned_to', $user->id)
-                        ->orWhereRaw('LOWER(TRIM(pic_email)) = ?', [$userEmail]);
-                  });
+            $query->whereIn('status', [
+                Document::STATUS_APPROVED,
+                Document::STATUS_PENDING_KSPI,
+                Document::STATUS_READY_FOR_SIGNATURE,
+                Document::STATUS_PENDING_SIGNED_VERIFICATION,
+            ])->whereHas('followUps', fn($q) => $q->visibleToAuditee($user));
         }
 
         if ($search = $request->get('search')) {
@@ -58,15 +59,7 @@ class OtherActivityController extends Controller
         // Fetch follow ups for the lower table
         $followUpQuery = \App\Models\FollowUp::with('document')->withCount('evidences');
         if ($user->hasRole(['manager', 'asman', 'staff'])) {
-            $dept = $user->department;
-            $allowedIds = $dept ? array_unique(array_merge($dept->getAllChildIds(), $dept->getAllParentIds())) : [$user->department_id];
-            $userEmail = strtolower(trim($user->email));
-
-            $followUpQuery->where(function ($q) use ($allowedIds, $user, $userEmail) {
-                $q->whereIn('auditee_department_id', $allowedIds)
-                  ->orWhere('assigned_to', $user->id)
-                  ->orWhereRaw('LOWER(TRIM(pic_email)) = ?', [$userEmail]);
-            });
+            $followUpQuery->visibleToAuditee($user);
         }
         
         if ($tlSearch = $request->get('tl_search')) {
@@ -155,7 +148,7 @@ class OtherActivityController extends Controller
                 ->update(['is_read' => true, 'read_at' => now()]);
         }
 
-        $document->load(['documentType', 'creator', 'approvals.approver', 'followUps.evidences']);
+        $document->load(['documentType', 'creator', 'approvals.approver', 'followUps.evidences', 'followUps.auditeeDepartment', 'supportingAttachments.uploader', 'signedDocuments.uploader']);
         return view('other-activities.tindak-lanjut.show', compact('document'));
     }
 
@@ -618,7 +611,7 @@ class OtherActivityController extends Controller
                 ->update(['is_read' => true, 'read_at' => now()]);
         }
 
-        $document->load(['documentType', 'creator', 'attachments', 'approvals.approver']);
+        $document->load(['documentType', 'creator', 'attachments', 'supportingAttachments.uploader', 'signedDocuments.uploader', 'approvals.approver']);
         return view('other-activities.qa.show', compact('document'));
     }
 

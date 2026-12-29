@@ -250,15 +250,9 @@
                                 {{ \Carbon\Carbon::parse($followUp->due_date)->format('d M Y') }}
                             </td>
                             <td>
-                                @if($followUp->approval_status === 'pending' && $followUp->evidences_count > 0)
-                                    <span class="badge badge-in-progress">Draf (Belum Dikirim)</span>
-                                @elseif($followUp->status === 'closed' || $followUp->approval_status === 'approved')
-                                    <span class="badge badge-approved">Closed</span>
-                                @else
-                                    <span class="badge {{ $followUp->approval_status === 'rejected' ? 'badge-rejected' : 'badge-pending' }}">
-                                        {{ str_replace('_', ' ', $followUp->approval_status) }}
-                                    </span>
-                                @endif
+                                <span class="badge {{ $followUp->approval_status_color }}">
+                                    {{ $followUp->approval_status_label }}
+                                </span>
                             </td>
                             <td class="text-right">
                                 <div class="flex items-center justify-end gap-2">
@@ -300,23 +294,8 @@
                                 {{ $followUp->finding }}
                             </a>
                         </h3>
-                        <span class="flex-shrink-0 badge 
-                            @if($followUp->approval_status === 'pending' && $followUp->evidences_count > 0)
-                                badge-in-progress
-                            @elseif($followUp->status === 'closed' || $followUp->approval_status === 'approved')
-                                badge-approved
-                            @elseif($followUp->approval_status === 'rejected')
-                                badge-rejected
-                            @else
-                                badge-pending
-                            @endif">
-                            @if($followUp->approval_status === 'pending' && $followUp->evidences_count > 0)
-                                Draf
-                            @elseif($followUp->status === 'closed' || $followUp->approval_status === 'approved')
-                                Closed
-                            @else
-                                {{ str_replace('_', ' ', $followUp->approval_status) }}
-                            @endif
+                        <span class="flex-shrink-0 badge {{ $followUp->approval_status_color }}">
+                            {{ $followUp->approval_status_label }}
                         </span>
                     </div>
                     

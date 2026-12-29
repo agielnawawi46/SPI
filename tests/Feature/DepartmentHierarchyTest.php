@@ -62,6 +62,7 @@ class DepartmentHierarchyTest extends TestCase
         $admin = User::create([
             'name' => 'Admin Test',
             'email' => 'admin.test@example.com',
+            'nip' => 'ADM-TEST-1',
             'password' => bcrypt('password'),
             'is_active' => true,
         ]);
@@ -86,6 +87,7 @@ class DepartmentHierarchyTest extends TestCase
         $admin = User::create([
             'name' => 'Admin Test',
             'email' => 'admin.test@example.com',
+            'nip' => 'ADM-TEST-1',
             'password' => bcrypt('password'),
             'is_active' => true,
         ]);
@@ -122,6 +124,7 @@ class DepartmentHierarchyTest extends TestCase
         $admin = User::create([
             'name' => 'Admin Creator',
             'email' => 'creator@example.com',
+            'nip' => 'ADM-CREATOR',
             'password' => bcrypt('password'),
             'is_active' => true,
         ]);
@@ -154,6 +157,7 @@ class DepartmentHierarchyTest extends TestCase
         $managerKeu = User::create([
             'name' => 'Manager Keuangan',
             'email' => 'manager.keu@example.com',
+            'nip' => 'MGR-KEU-1',
             'password' => bcrypt('password'),
             'department_id' => $keuDept->id,
             'is_active' => true,
@@ -164,6 +168,7 @@ class DepartmentHierarchyTest extends TestCase
         $asmanRev = User::create([
             'name' => 'Asman Revenue',
             'email' => 'asman.revenue@example.com',
+            'nip' => 'ASM-REV-1',
             'password' => bcrypt('password'),
             'department_id' => $amDept->id,
             'is_active' => true,
@@ -174,6 +179,7 @@ class DepartmentHierarchyTest extends TestCase
         $staffBilling = User::create([
             'name' => 'Staff Billing',
             'email' => 'staff.billing@example.com',
+            'nip' => 'STF-BS-1',
             'password' => bcrypt('password'),
             'department_id' => $stDept->id,
             'is_active' => true,
@@ -184,6 +190,7 @@ class DepartmentHierarchyTest extends TestCase
         $managerOps = User::create([
             'name' => 'Manager OPS',
             'email' => 'manager.ops@example.com',
+            'nip' => 'MGR-OPS-1',
             'password' => bcrypt('password'),
             'department_id' => $opsDept->id,
             'is_active' => true,
@@ -220,6 +227,7 @@ class DepartmentHierarchyTest extends TestCase
         $admin = User::create([
             'name' => 'Admin Test',
             'email' => 'admin.test@example.com',
+            'nip' => 'ADM-TEST-1',
             'password' => bcrypt('password'),
             'is_active' => true,
         ]);
@@ -297,6 +305,7 @@ class DepartmentHierarchyTest extends TestCase
         $admin = User::create([
             'name' => 'Admin Test',
             'email' => 'admin.test@example.com',
+            'nip' => 'ADM-TEST-1',
             'password' => bcrypt('password'),
             'is_active' => true,
         ]);

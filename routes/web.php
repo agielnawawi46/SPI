@@ -11,24 +11,24 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', function () {
     return view('welcome');
 })->name('home');
-Route::get('/verify/{uuid}', [\App\Http\Controllers\AssuranceController::class, 'verify'])->name('document.verify');
 
 // ============================================
 // AUTH ROUTES (Guest Only)
 // ============================================
 Route::middleware('guest')->group(function () {
     Route::get('/login', [LoginController::class, 'showLoginForm'])->name('login');
-    Route::post('/login',[LoginController::class, 'login'])->name('login.post');
+    Route::post('/login', [LoginController::class, 'login'])->name('login.post')->middleware('throttle:5,1');
 
     // Google Workspace SSO (OAuth 2.0)
-    Route::get('/auth/google', [\App\Http\Controllers\Auth\GoogleAuthController::class, 'redirectToGoogle'])->name('auth.google');
-    Route::get('/auth/google/callback', [\App\Http\Controllers\Auth\GoogleAuthController::class, 'handleGoogleCallback'])->name('auth.google.callback');
+    Route::get('/auth/google', [\App\Http\Controllers\Auth\GoogleAuthController::class, 'redirectToGoogle'])->name('auth.google')->middleware('throttle:15,1');
+    Route::get('/auth/google/callback', [\App\Http\Controllers\Auth\GoogleAuthController::class, 'handleGoogleCallback'])->name('auth.google.callback')->middleware('throttle:15,1');
 });
 
 // ============================================
 // AUTHENTICATED ROUTES
 // ============================================
 Route::middleware(['auth', 'check.active', 'audit.trail', 'profile.complete'])->group(function () {
+    Route::get('/verify/{uuid}', [\App\Http\Controllers\AssuranceController::class, 'verify'])->name('document.verify');
 
     // Profile Completion (Onboarding)
     Route::get('/complete-profile', [\App\Http\Controllers\ProfileCompletionController::class, 'show'])->name('profile.complete');
@@ -46,7 +46,13 @@ Route::middleware(['auth', 'check.active', 'audit.trail', 'profile.complete'])->
         Route::get('/kertas-kerja', [\App\Http\Controllers\Admin\PkptController::class, 'kertasKerjaIndex'])->name('kertas-kerja.index')->middleware('permission:pkpt.view');
         
         // Lainnya (Auditee & Jadwal)
-        Route::resource('lainnya', \App\Http\Controllers\Admin\PkptLainnyaController::class);
+        Route::get('/lainnya', [\App\Http\Controllers\Admin\PkptLainnyaController::class, 'index'])->name('lainnya.index')->middleware('permission:pkpt.view');
+        Route::get('/lainnya/create', [\App\Http\Controllers\Admin\PkptLainnyaController::class, 'create'])->name('lainnya.create')->middleware('permission:pkpt.create');
+        Route::post('/lainnya', [\App\Http\Controllers\Admin\PkptLainnyaController::class, 'store'])->name('lainnya.store')->middleware('permission:pkpt.create');
+        Route::get('/lainnya/{lainnya}', [\App\Http\Controllers\Admin\PkptLainnyaController::class, 'show'])->name('lainnya.show')->middleware('permission:pkpt.view');
+        Route::get('/lainnya/{lainnya}/edit', [\App\Http\Controllers\Admin\PkptLainnyaController::class, 'edit'])->name('lainnya.edit')->middleware('permission:pkpt.edit');
+        Route::put('/lainnya/{lainnya}', [\App\Http\Controllers\Admin\PkptLainnyaController::class, 'update'])->name('lainnya.update')->middleware('permission:pkpt.edit');
+        Route::delete('/lainnya/{lainnya}', [\App\Http\Controllers\Admin\PkptLainnyaController::class, 'destroy'])->name('lainnya.destroy')->middleware('permission:pkpt.delete');
         
         Route::get('/{pkpt}', [\App\Http\Controllers\Admin\PkptController::class, 'show'])->name('show')->middleware('permission:pkpt.view');
         Route::get('/{pkpt}/edit', [\App\Http\Controllers\Admin\PkptController::class, 'edit'])->name('edit')->middleware('permission:pkpt.edit');
@@ -80,8 +86,9 @@ Route::middleware(['auth', 'check.active', 'audit.trail', 'profile.complete'])->
     // Approval Workflow
     // ============================================
     Route::post('/approvals/{type}/{id}/submit', [\App\Http\Controllers\ApprovalController::class, 'submit'])->name('approvals.submit');
-    Route::post('/approvals/document/{id}/sign-auditee', [\App\Http\Controllers\ApprovalController::class, 'signAuditee'])->name('approvals.sign_auditee');
     Route::post('/approvals/{approval}/action', [\App\Http\Controllers\ApprovalController::class, 'action'])->name('approvals.action');
+    Route::post('/approvals/document/{document}/upload-signed', [\App\Http\Controllers\ApprovalController::class, 'uploadSignedDocument'])->name('approvals.upload_signed');
+    Route::post('/approvals/document/{document}/verify-signed', [\App\Http\Controllers\ApprovalController::class, 'verifySignedDocument'])->name('approvals.verify_signed');
     Route::post('/approvals/document/{id}/approve-direct', [\App\Http\Controllers\ApprovalController::class, 'approveDirect'])->name('approvals.approve_direct');
     Route::get('/attachments/{attachment}/view', [\App\Http\Controllers\DocumentAttachmentController::class, 'view'])->name('attachments.view');
     Route::get('/attachments/{attachment}/download', [\App\Http\Controllers\DocumentAttachmentController::class, 'download'])->name('attachments.download');
@@ -133,7 +140,7 @@ Route::middleware(['auth', 'check.active', 'audit.trail', 'profile.complete'])->
         Route::put('/tindak-lanjut/{document}', [\App\Http\Controllers\OtherActivityController::class, 'tindakLanjutUpdate'])->name('tl.update')->middleware('permission:other_activity.edit');
         Route::delete('/tindak-lanjut/{document}', [\App\Http\Controllers\OtherActivityController::class, 'tindakLanjutDestroy'])->name('tl.destroy')->middleware('permission:other_activity.edit');
         Route::delete('/tindak-lanjut/follow-up/{followUp}', [\App\Http\Controllers\OtherActivityController::class, 'tindakLanjutDestroyFollowUp'])->name('tl.follow-up.destroy')->middleware('permission:other_activity.edit');
-        Route::get('/tindak-lanjut/{document}/pdf', [\App\Http\Controllers\OtherActivityController::class, 'tindakLanjutPdf'])->name('tl.pdf')->middleware('permission:follow_up.view');
+        Route::get('/tindak-lanjut/{document}/pdf', [\App\Http\Controllers\OtherActivityController::class, 'tindakLanjutPdf'])->name('tl.pdf')->middleware('permission:other_activity.view');
         // Pendamping Eksternal
         Route::get('/pendamping', [\App\Http\Controllers\OtherActivityController::class, 'pendampingIndex'])->name('pendamping.index')->middleware('permission:assurance.view');
         Route::get('/pendamping/create', [\App\Http\Controllers\OtherActivityController::class, 'pendampingCreate'])->name('pendamping.create')->middleware('permission:assurance.create');
@@ -159,11 +166,12 @@ Route::middleware(['auth', 'check.active', 'audit.trail', 'profile.complete'])->
     // ============================================
     Route::prefix('tindak-lanjut')->name('auditee.')->group(function () {
         Route::get('/', [\App\Http\Controllers\AuditeeController::class, 'index'])->name('index')->middleware('permission:follow_up.view');
+        Route::get('/evidence/{evidence}/view', [\App\Http\Controllers\AuditeeController::class, 'viewEvidence'])->name('view-evidence')->middleware('permission:follow_up.view');
+        Route::get('/evidence/{evidence}/download', [\App\Http\Controllers\AuditeeController::class, 'downloadEvidence'])->name('download-evidence')->middleware('permission:follow_up.view');
+        Route::delete('/evidence/{evidence}', [\App\Http\Controllers\AuditeeController::class, 'deleteEvidence'])->name('delete-evidence');
         Route::get('/{followUp}', [\App\Http\Controllers\AuditeeController::class, 'show'])->name('show')->middleware('permission:follow_up.view');
-        Route::put('/{followUp}/update', [\App\Http\Controllers\AuditeeController::class, 'update'])->name('update')->middleware('permission:follow_up.view');
         Route::post('/{followUp}/upload-evidence', [\App\Http\Controllers\AuditeeController::class, 'uploadEvidence'])->name('upload-evidence');
         Route::post('/{followUp}/submit', [\App\Http\Controllers\AuditeeController::class, 'submitEvidence'])->name('submit-evidence');
-        Route::delete('/evidence/{evidence}', [\App\Http\Controllers\AuditeeController::class, 'deleteEvidence'])->name('delete-evidence');
         Route::post('/{followUp}/approve', [\App\Http\Controllers\AuditeeController::class, 'approveEvidence'])->name('approve-evidence');
         Route::post('/{followUp}/reject', [\App\Http\Controllers\AuditeeController::class, 'rejectEvidence'])->name('reject-evidence');
     });

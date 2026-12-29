@@ -17,7 +17,7 @@ class CheckUserActive
             $request->session()->regenerateToken();
 
             return redirect()->route('login')
-                ->withErrors(['email' => 'Akun Anda telah dinonaktifkan. Hubungi Administrator.']);
+                ->with('error', 'Akun Anda telah dinonaktifkan. Hubungi Administrator.');
         }
 
         return $next($request);

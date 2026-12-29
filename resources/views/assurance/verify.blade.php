@@ -31,8 +31,8 @@
                     </div>
                 </div>
             </div>
-            <h1 class="text-2xl font-extrabold text-charcoal tracking-tight">Dokumen Sah & Valid</h1>
-            <p class="text-xs text-charcoal-muted mt-1.5 font-medium">Dokumen ini resmi diterbitkan & disahkan melalui SIMAK PT Pelayanan Energi Batam.</p>
+            <h1 class="text-2xl font-extrabold text-charcoal tracking-tight">Arsip Dokumen Sah &amp; Valid</h1>
+            <p class="text-xs text-charcoal-muted mt-1.5 font-medium">Dokumen ini resmi diterbitkan, ditandatangani basah, &amp; terarsip melalui SIMAK PT Pelayanan Energi Batam.</p>
 
             <hr class="my-6 border-surface-200">
 
@@ -64,7 +64,7 @@
             <div class="text-left flex-1">
                 <div class="flex items-center justify-between mb-5">
                     <p class="text-[10px] font-bold text-charcoal-muted uppercase tracking-wider">Riwayat Otorisasi Pejabat</p>
-                    <span class="badge badge-approved text-[10px]">Terverifikasi Digital</span>
+                    <span class="badge badge-approved text-[10px]">Terarsip Resmi</span>
                 </div>
                 
                 <div class="relative space-y-5">
@@ -93,7 +93,7 @@
 
             <div class="mt-8 pt-4 border-t border-surface-200 text-center md:text-left">
                 <p class="text-[10px] text-charcoal-muted">
-                    &copy; {{ date('Y') }} PT Pelayanan Energi Batam &bull; Sertifikat Keaslian Dokumen Elektronik SIMAK.
+                    &copy; {{ date('Y') }} PT Pelayanan Energi Batam &bull; Catatan Keaslian Arsip Dokumen SIMAK.
                 </p>
             </div>
         </div>
