@@ -11,20 +11,21 @@
             color: #000;
         }
         .header-table {
-            width: 100%;
-            margin-bottom: 20px;
+            width: 546pt;
+            margin: 0 -30pt 20px -37pt;
         }
         .header-table td {
             vertical-align: middle;
         }
         .header-logo {
-            width: 25%;
+            width: 42%;
         }
         .header-logo img {
             max-height: 80px;
+            width: auto;
         }
         .header-text {
-            width: 75%;
+            width: 58%;
             text-align: right;
             font-size: 8pt;
             color: #002060;
@@ -32,7 +33,8 @@
         }
         .title-section {
             text-align: center;
-            margin-bottom: 20px;
+            margin-bottom: 16px;
+            clear: both;
         }
         .title {
             font-size: 12pt;
@@ -85,14 +87,16 @@
         }
         .footer-section {
             position: fixed;
-            bottom: 0px;
-            left: 0px;
-            right: 0px;
-            width: 100%;
+            bottom: -58pt;
+            left: -29pt;
+            right: -41pt;
+            width: auto;
             text-align: center;
         }
         .footer-section img {
-            max-height: 80px;
+            width: 100%;
+            height: auto;
+            display: block;
         }
         .cover-content {
             text-align: center;
@@ -115,7 +119,7 @@
             font-size: 14pt;
             font-weight: bold;
         }
-        @page { margin: 20px 50px 20px 50px; }
+        @page { margin: 20pt 58pt 74pt 58pt; }
         .text-justify { text-align: justify; }
         .font-bold { font-weight: bold; }
         .italic { font-style: italic; }
@@ -224,12 +228,12 @@
                 <td class="value-col">{{ $document->bidang_tugas ?? '-' }}</td>
             </tr>
             <tr>
-                <td class="label-col" style="height: 60px;">Deskripsi Permasalahan</td>
+                <td class="label-col" style="height: 45px;">Deskripsi Permasalahan</td>
                 <td class="colon-col">:</td>
                 <td class="value-col">{{ $document->deskripsi_permasalahan ?? '-' }}</td>
             </tr>
             <tr>
-                <td class="label-col" style="height: 60px;">Tujuan Konsultasi</td>
+                <td class="label-col" style="height: 45px;">Tujuan Konsultasi</td>
                 <td class="colon-col">:</td>
                 <td class="value-col">{{ $document->tujuan_konsultasi ?? '-' }}</td>
             </tr>
@@ -239,50 +243,50 @@
                 <td class="value-col">{{ $document->waktu_penyelesaian ?? '-' }}</td>
             </tr>
             <tr>
-                <td class="label-col" style="height: 60px;">Pengungkapan Potensi Pengurangan Independensi dan Objektifitas Auditor</td>
+                <td class="label-col" style="height: 45px;">Pengungkapan Potensi Pengurangan Independensi dan Objektifitas Auditor</td>
                 <td class="colon-col">:</td>
                 <td class="value-col">{{ $document->pengungkapan ?? '-' }}</td>
             </tr>
             <tr>
-                <td class="label-col" style="height: 60px;">Review Permohonan Konsultasi *)</td>
+                <td class="label-col" style="height: 45px;">Review Permohonan Konsultasi *)</td>
                 <td class="colon-col">:</td>
                 <td class="value-col">{{ $document->review_permohonan ?? '-' }}</td>
             </tr>
             <tr>
-                <td class="label-col" style="height: 100px;">Kesimpulan *)</td>
+                <td class="label-col" style="height: 80px;">Kesimpulan *)</td>
                 <td class="colon-col">:</td>
                 <td class="value-col">
-                    <div style="margin-bottom: 10px;">
+                    <div style="margin-bottom: 8px;">
                         <span class="font-bold">Terima (dilanjutkan)</span>
                     </div>
                     <div>
-                        <p style="margin: 0 0 5px 0;">Alasan :</p>
+                        <p style="margin: 0 0 4px 0;">Alasan :</p>
                         <p style="margin: 0;">{{ $document->alasan ?? '-' }}</p>
                     </div>
                 </td>
             </tr>
             <tr>
-                <td colspan="3" style="height: 20px;"></td>
+                <td colspan="3" style="height: 16px;"></td>
             </tr>
         </tbody>
     </table>
 
-    <p style="font-size: 10pt; font-style: italic; margin-bottom: 15px;">*) diisi oleh KSPI</p>
+    <p style="font-size: 10pt; font-style: italic; margin-bottom: 10px;">*) diisi oleh KSPI</p>
 
     <table class="signature-table">
         <tbody>
             <tr>
                 <td>
                     <p style="margin-top: 0; margin-bottom: 0;">&nbsp;</p>
-                    <p style="margin-top: 5px; margin-bottom: 30px;">Kepala Satuan Pengawasan Intern</p>
-                    <div style="height: 70px;"></div>
-                    <p class="font-bold uppercase" style="margin-top: 10px; margin-bottom: 0;">{{ $document->nama_kspi ?? '' }}</p>
+                    <p style="margin-top: 5px; margin-bottom: 15px;">Kepala Satuan Pengawasan Intern</p>
+                    <div style="height: 55px;"></div>
+                    <p class="font-bold uppercase" style="margin-top: 8px; margin-bottom: 0;">{{ $document->nama_kspi ?? '' }}</p>
                 </td>
                 <td>
                     <p style="margin-top: 0; margin-bottom: 0;">Batam, {{ $document->created_at->format('d F Y') }}</p>
-                    <p style="margin-top: 5px; margin-bottom: 30px;">Pimpinan Klien</p>
-                    <div style="height: 70px;"></div>
-                    <p class="font-bold uppercase" style="margin-top: 10px; margin-bottom: 0;">{{ $document->nama_pimpinan_klien ?? (explode('/', $document->nama_jabatan)[0] ?? '______________________') }}</p>
+                    <p style="margin-top: 5px; margin-bottom: 15px;">Pimpinan Klien</p>
+                    <div style="height: 55px;"></div>
+                    <p class="font-bold uppercase" style="margin-top: 8px; margin-bottom: 0;">{{ $document->nama_pimpinan_klien ?? (explode('/', $document->nama_jabatan)[0] ?? '______________________') }}</p>
                 </td>
             </tr>
         </tbody>

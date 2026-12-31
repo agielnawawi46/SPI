@@ -69,7 +69,7 @@
         max-height: 297mm;
         background: #ffffff;
         margin: 0 auto;
-        padding: 35px 40px;
+        padding: 26px 0 22px 0;
         display: flex;
         flex-direction: column;
         position: relative;
@@ -84,23 +84,23 @@
         display: flex;
         align-items: center;
         justify-content: space-between;
-        margin-bottom: 14px;
-        padding-bottom: 4px;
+        margin-bottom: 10px;
+        padding: 0 38px 4px 28px;
         flex-shrink: 0;
     }
     .stg-sheet-header .logo-box {
-        width: 25%;
+        width: 42%;
     }
     .stg-sheet-header .logo-box img {
-        height: 55px;
-        max-height: 55px;
+        height: 84px;
+        max-height: 84px;
         width: auto;
         aspect-ratio: 720 / 270;
         object-fit: contain;
         display: block;
     }
     .stg-sheet-header .meta-box {
-        width: 75%;
+        width: 58%;
         text-align: right;
         color: #002060;
         font-size: 8pt;
@@ -123,13 +123,15 @@
         overflow: hidden;
         display: flex;
         flex-direction: column;
+        padding: 0 78px;
         margin-bottom: 8px;
     }
     .stg-sheet-footer {
         margin-top: auto;
-        padding-top: 4px;
+        padding: 4px 22px 0 38px;
         flex-shrink: 0;
         width: 100%;
+        box-sizing: border-box;
     }
     .stg-sheet-footer img {
         width: 100%;
@@ -202,12 +204,12 @@
 <div id="stg-paginated-container"></div>
 
 <!-- Hidden Staging Content Source (Parsed into memory by script) -->
-<div id="stg-raw-source" style="position: absolute; left: -9999px; top: 0; width: 713px; visibility: hidden; pointer-events: none;" aria-hidden="true">
+<div id="stg-raw-source" style="position: absolute; left: -9999px; top: 0; width: 638px; visibility: hidden; pointer-events: none;" aria-hidden="true">
     
     <!-- Header Template -->
     <div id="stg-tpl-header" class="stg-sheet-header">
         <div class="logo-box">
-            <img src="{{ asset('pln.jpg') }}" alt="PLN Logo">
+            <img src="{{ asset('pln.jpg') }}?v={{ filemtime(public_path('pln.jpg')) }}" alt="PLN Logo">
         </div>
         <div class="meta-box">
             <table class="meta-table">
@@ -224,7 +226,7 @@
 
     <!-- Footer Template -->
     <div id="stg-tpl-footer" class="stg-sheet-footer">
-        <img src="{{ asset('pln2.jpg') }}" alt="PLN Footer">
+        <img src="{{ asset('pln2.jpg') }}?v={{ filemtime(public_path('pln2.jpg')) }}" alt="PLN Footer">
     </div>
 
     <!-- Raw Items to Distribute Across Pages -->

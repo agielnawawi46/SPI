@@ -50,6 +50,8 @@ Route::middleware(['auth', 'check.active', 'audit.trail', 'profile.complete'])->
         Route::get('/lainnya/create', [\App\Http\Controllers\Admin\PkptLainnyaController::class, 'create'])->name('lainnya.create')->middleware('permission:pkpt.create');
         Route::post('/lainnya', [\App\Http\Controllers\Admin\PkptLainnyaController::class, 'store'])->name('lainnya.store')->middleware('permission:pkpt.create');
         Route::get('/lainnya/{lainnya}', [\App\Http\Controllers\Admin\PkptLainnyaController::class, 'show'])->name('lainnya.show')->middleware('permission:pkpt.view');
+        Route::get('/lainnya/{lainnya}/view-file', [\App\Http\Controllers\Admin\PkptLainnyaController::class, 'viewFile'])->name('lainnya.view-file')->middleware('permission:pkpt.view');
+        Route::get('/lainnya/{lainnya}/download', [\App\Http\Controllers\Admin\PkptLainnyaController::class, 'downloadFile'])->name('lainnya.download')->middleware('permission:pkpt.view');
         Route::get('/lainnya/{lainnya}/edit', [\App\Http\Controllers\Admin\PkptLainnyaController::class, 'edit'])->name('lainnya.edit')->middleware('permission:pkpt.edit');
         Route::put('/lainnya/{lainnya}', [\App\Http\Controllers\Admin\PkptLainnyaController::class, 'update'])->name('lainnya.update')->middleware('permission:pkpt.edit');
         Route::delete('/lainnya/{lainnya}', [\App\Http\Controllers\Admin\PkptLainnyaController::class, 'destroy'])->name('lainnya.destroy')->middleware('permission:pkpt.delete');

@@ -12,26 +12,26 @@
         }
         /* Page margins reserved for repeating header and footer */
         @page {
-            margin-top: 78pt;
-            margin-bottom: 75pt;
-            margin-left: 45pt;
-            margin-right: 45pt;
+            margin-top: 90pt;
+            margin-bottom: 72pt;
+            margin-left: 58pt;
+            margin-right: 58pt;
         }
         header {
             position: fixed;
-            top: -66pt;
-            left: 0pt;
-            right: 0pt;
-            width: 100%;
-            height: 55pt;
+            top: -76pt;
+            left: -37pt;
+            right: -30pt;
+            width: auto;
+            height: 68pt;
         }
         footer {
             position: fixed;
-            bottom: -65pt;
-            left: 0pt;
-            right: 0pt;
-            width: 100%;
-            height: 60pt;
+            bottom: -58pt;
+            left: -29pt;
+            right: -41pt;
+            width: auto;
+            height: 54pt;
         }
         .header-table {
             width: 100%;
@@ -41,14 +41,14 @@
             vertical-align: middle;
         }
         .header-logo {
-            width: 25%;
+            width: 42%;
         }
         .header-logo img {
-            max-height: 48pt;
+            max-height: 64pt;
             width: auto;
         }
         .header-text {
-            width: 75%;
+            width: 58%;
             text-align: right;
             font-size: 8pt;
             color: #002060;

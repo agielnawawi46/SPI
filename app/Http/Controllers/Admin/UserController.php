@@ -46,6 +46,10 @@ class UserController extends Controller
 
     public function store(Request $request)
     {
+        if ($request->filled('email')) {
+            $request->merge(['email' => strtolower(trim((string) $request->input('email')))]);
+        }
+
         $rules = [
             'name'          => 'required|string|max:255',
             'email'         => 'required|string|email|max:255|unique:users',
@@ -102,6 +106,10 @@ class UserController extends Controller
 
     public function update(Request $request, User $user)
     {
+        if ($request->filled('email')) {
+            $request->merge(['email' => strtolower(trim((string) $request->input('email')))]);
+        }
+
         $validated = $request->validate([
             'name'          => 'required|string|max:255',
             'email'         => ['required', 'string', 'email', 'max:255', Rule::unique('users')->ignore($user->id)],
@@ -236,13 +244,14 @@ class UserController extends Controller
                     $departmentId = User::resolveDepartmentForRole($roleName, $departmentId);
 
                     // Create or update user by email (keep existing password or generate random if empty)
-                    $existingUser = User::where('email', trim($row['email']))->first();
+                    $normalizedEmail = strtolower(trim($row['email']));
+                    $existingUser = User::where('email', $normalizedEmail)->first();
                     $passwordHash = !empty($row['password'])
                         ? Hash::make(trim($row['password']))
                         : ($existingUser?->password ?? Hash::make(\Illuminate\Support\Str::random(32)));
 
                     $user = User::updateOrCreate(
-                        ['email' => trim($row['email'])],
+                        ['email' => $normalizedEmail],
                         [
                             'name'          => trim($row['name']),
                             'password'      => $passwordHash,

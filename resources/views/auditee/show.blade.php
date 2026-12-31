@@ -45,13 +45,15 @@
 
     {{-- Riwayat Persetujuan Bukti (Direct-to-SPI) --}}
     @if($followUp->evidences->count() > 0 || $followUp->approval_status !== 'pending')
-    <div class="card mb-4">
-        <div class="card-body py-4 px-4 overflow-x-auto">
-            <h3 class="text-sm font-semibold text-charcoal mb-4">Riwayat Alur Bukti Tindak Lanjut</h3>
+    <div class="card overflow-hidden mb-4">
+        <div class="px-5 py-3 border-b bg-surface-50/60 border-surface-200/80 flex items-center justify-between gap-2">
+            <h3 class="text-sm font-semibold text-charcoal">Riwayat Alur Bukti Tindak Lanjut</h3>
+        </div>
+        <div class="card-body py-4 px-4 overflow-x-auto bg-white">
             @php
                 $levels = [
-                    1 => ['role' => 'Divisi Auditee (Staff / Asman / Manager)', 'status' => 'waiting'],
-                    2 => ['role' => 'Konfirmasi Auditor SPI', 'status' => 'waiting'],
+                    1 => ['role' => 'Divisi Auditee', 'status' => 'waiting'],
+                    2 => ['role' => 'Auditor SPI', 'status' => 'waiting'],
                 ];
 
                 if ($followUp->approval_status === 'pending') {
@@ -70,9 +72,21 @@
                 $lastAuditorApproval = $followUp->approvals->where('approval_role', 'auditor')->last()
                     ?? $followUp->approvals->last();
             @endphp
-            <div class="flex items-start w-full min-w-[360px]">
+            <div class="flex items-start w-full min-w-[320px]">
                 @foreach($levels as $levelNum => $levelData)
-                <div class="relative flex-1 text-center group px-1">
+                @php
+                    $stepLabel = $levelNum === 1
+                        ? ($levelData['status'] === 'approved' ? 'Dikirim' : ($levelData['status'] === 'pending' ? 'Draf' : 'Belum Diunggah'))
+                        : ($levelData['status'] === 'approved' ? 'Disetujui (Closed)' : ($levelData['status'] === 'rejected' ? 'Revisi' : ($levelData['status'] === 'pending' ? 'Menunggu' : '-')));
+                    $stepPillClass = $levelData['status'] === 'approved'
+                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                        : ($levelData['status'] === 'rejected'
+                            ? 'bg-red-50 text-red-700 border-red-200'
+                            : ($levelData['status'] === 'pending'
+                                ? 'bg-amber-50 text-amber-700 border-amber-200'
+                                : 'bg-surface-100 text-charcoal-muted border-surface-200'));
+                @endphp
+                <div class="relative flex-1 text-center group px-2">
                     @if(!$loop->last)
                     <div class="absolute top-3.5 left-[50%] w-full h-0.5 {{ $levelData['status'] === 'approved' ? 'bg-emerald-400' : 'bg-surface-200' }} z-0 mt-[1px]"></div>
                     @endif
@@ -91,23 +105,17 @@
                         @endif
                     </div>
 
-                    <div class="mt-2">
-                        <h4 class="text-[11px] font-semibold text-charcoal leading-tight">
-                            Tahap {{ $levelNum }} &mdash; {{ $levelData['role'] }}
-                        </h4>
-                        <p class="text-[10px] font-bold mt-1 leading-none {{
-                            $levelData['status'] === 'approved' ? 'text-emerald-600' :
-                            ($levelData['status'] === 'rejected' ? 'text-red-600' :
-                            ($levelData['status'] === 'pending' ? 'text-amber-600' : 'text-charcoal-muted'))
-                        }}">
-                            @if($levelNum === 1)
-                                {{ $levelData['status'] === 'approved' ? 'Dikirim ke SPI' : ($levelData['status'] === 'pending' ? 'Draf Tersimpan' : 'Belum Diunggah') }}
-                            @else
-                                {{ $levelData['status'] === 'approved' ? 'Konfirmasi Sah (Closed)' : ($levelData['status'] === 'rejected' ? 'Perlu Revisi' : ($levelData['status'] === 'pending' ? 'Menunggu Konfirmasi' : '-')) }}
-                            @endif
-                        </p>
+                    <div class="mt-2 space-y-1">
+                        <div class="inline-flex flex-wrap items-center justify-center gap-1.5">
+                            <span class="text-xs font-semibold text-charcoal leading-tight">
+                                Tahap {{ $levelNum }} &mdash; {{ $levelData['role'] }}
+                            </span>
+                            <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold border {{ $stepPillClass }}">
+                                {{ $stepLabel }}
+                            </span>
+                        </div>
                         @if($levelNum === 2 && $lastAuditorApproval && in_array($levelData['status'], ['approved', 'rejected']) && $lastAuditorApproval->acted_at)
-                            <p class="text-[10px] text-charcoal-muted mt-1">{{ $lastAuditorApproval->approver?->name ?? 'Auditor' }} &bull; {{ \Carbon\Carbon::parse($lastAuditorApproval->acted_at)->format('d/m/Y H:i') }}</p>
+                            <p class="text-[11px] text-charcoal-muted leading-tight">{{ $lastAuditorApproval->approver?->name ?? 'Auditor' }} &bull; {{ \Carbon\Carbon::parse($lastAuditorApproval->acted_at)->format('d M Y, H:i') }}</p>
                         @endif
                     </div>
                 </div>

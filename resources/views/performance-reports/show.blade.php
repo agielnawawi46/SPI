@@ -18,41 +18,50 @@
         $hasAttachment = $document->attachments->count() > 0;
         $pendingKspi = $document->approvals->where('approval_level', 1)->where('action', null)->first();
         $pendingDir  = $document->approvals->where('approval_level', 2)->where('action', null)->first();
+        $canSubmitToKspi = in_array($document->status, ['draft','revised']) && ($document->created_by === $user->id || $user->hasRole('admin'));
+
+        $reportMeta = [];
+        if ($document->report_month) {
+            $reportMeta[] = ['label' => 'Periode', 'value' => \Carbon\Carbon::create(null, $document->report_month)->translatedFormat('F') . ' ' . $document->report_year];
+        }
+        $reportMeta[] = ['label' => 'Dibuat oleh', 'value' => $document->creator?->name ?? '-'];
+        $reportMeta[] = ['label' => 'Tanggal', 'value' => $document->created_at->format('d F Y')];
     @endphp
 
     {{-- Performance Report Header Info --}}
-    <div class="card">
-        <div class="card-header flex flex-col md:flex-row md:items-start justify-between gap-4">
-            <div>
-                <h2 class="card-title text-xl font-bold text-charcoal">{{ $document->title }}</h2>
-                <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-charcoal-muted mt-2">
-                    @if($document->report_month)
-                        <span>Periode: <strong class="text-charcoal">{{ \Carbon\Carbon::create(null, $document->report_month)->translatedFormat('F') }} {{ $document->report_year }}</strong></span>
-                        <span class="text-surface-300">•</span>
-                    @endif
-                    <span>Dibuat oleh <strong class="text-charcoal">{{ $document->creator?->name ?? '-' }}</strong> pada {{ $document->created_at->format('d F Y') }}</span>
-                </div>
-            </div>
-            
-            <div class="flex flex-col sm:flex-row items-center gap-3 flex-shrink-0">
-                <span class="badge {{ $document->status_color }}">{{ $document->status_label }}</span>
-                
-                {{-- Actions --}}
-                <div class="flex items-center gap-2">
-                    @if($document->canBeEditedBy($user))
-                        <a href="{{ route('performance-reports.edit', $document) }}" class="btn-secondary text-sm flex items-center shadow-sm">
-                            <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
-                            Edit Lampiran
-                        </a>
-                    @endif
-                    <a href="{{ route('performance-reports.index') }}" class="btn-secondary text-sm flex items-center shadow-sm">
-                        <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
-                        Kembali
-                    </a>
-                </div>
-            </div>
-        </div>
-    </div>
+    <x-detail-header
+        :title="$document->title"
+        :statusLabel="$document->status_label"
+        :statusColor="$document->status_color"
+        :backUrl="route('performance-reports.index')"
+        :meta="$reportMeta"
+    >
+        <x-slot:actions>
+            @if($document->canBeEditedBy($user))
+                <a href="{{ route('performance-reports.edit', $document) }}" class="btn-secondary bg-white text-sm shadow-2xs">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                    <span>Edit Lampiran</span>
+                </a>
+            @endif
+        </x-slot:actions>
+
+        @if($canSubmitToKspi)
+            <x-slot:primary>
+                <span class="inline-flex items-center gap-1.5 text-xs font-medium text-amber-800 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-lg">
+                    <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+                    Belum diajukan ke KSPI
+                </span>
+                <form action="{{ route('approvals.submit', ['type' => 'document', 'id' => $document->id]) }}" method="POST" class="m-0">
+                    @csrf
+                    <button type="submit" class="btn-primary text-sm shadow-sm cursor-pointer"
+                        onclick="return confirm('Kirim laporan kinerja ini ke KSPI untuk direview?')">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/></svg>
+                        <span>Kirim ke KSPI</span>
+                    </button>
+                </form>
+            </x-slot:primary>
+        @endif
+    </x-detail-header>
 
     {{-- Deskripsi / Konten Dokumen --}}
     @if(!empty($document->content))
@@ -122,26 +131,7 @@
 
     @include('partials.signed-document-panel', ['document' => $document])
 
-    {{-- Multi-level Approval Actions (Submit, Review, Sign) --}}
-    {{-- Submitter: Submit to KSPI --}}
-    @if(in_array($document->status, ['draft','revised']) && ($document->created_by === $user->id || $user->hasRole('admin')))
-    <div class="card border-l-4 border-l-amber-400 shadow-sm">
-        <div class="card-body p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-            <div>
-                <h3 class="font-semibold text-charcoal">Kirim untuk Direview</h3>
-                <p class="text-sm text-charcoal-muted mt-1">Laporan kinerja ini belum diajukan. Kirim ke KSPI untuk direview dan disetujui.</p>
-            </div>
-            <form action="{{ route('approvals.submit', ['type' => 'document', 'id' => $document->id]) }}" method="POST" class="flex-shrink-0">
-                @csrf
-                <button type="submit" class="btn-primary text-sm flex items-center gap-2"
-                    onclick="return confirm('Kirim laporan kinerja ini ke KSPI untuk direview?')">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/></svg>
-                    Kirim ke KSPI
-                </button>
-            </form>
-        </div>
-    </div>
-    @endif
+    {{-- Multi-level Approval Actions (Review, Sign) --}}
 
     {{-- KSPI: Review & Approve / Revise --}}
     @if($document->status === 'pending_kspi' && $user->hasRole('kspi') && $pendingKspi)

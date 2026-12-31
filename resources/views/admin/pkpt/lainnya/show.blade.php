@@ -17,51 +17,38 @@
 <div class="space-y-6">
     
     {{-- PKPT Lainnya Header Info --}}
-    <div class="card">
-        <div class="card-header flex flex-col md:flex-row md:items-start justify-between gap-4">
-            <div>
-                <h2 class="card-title text-xl font-bold text-charcoal">{{ $lainnya->audit_object }}</h2>
-                <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-charcoal-muted mt-2">
-                    <span>Terkait PKPT: <strong class="text-charcoal">{{ $lainnya->pkpt->title ?? '-' }} ({{ $lainnya->pkpt->period_year ?? '-' }})</strong></span>
-                    <span class="text-surface-300">•</span>
-                    <span>Auditee: <strong class="text-charcoal">
-                        @if($lainnya->auditeeDepartment)
-                            {{ $lainnya->auditeeDepartment->code }} - {{ $lainnya->auditeeDepartment->name }}
-                        @elseif($lainnya->custom_auditee_name)
-                            {{ $lainnya->custom_auditee_name }} (Lainnya)
-                        @else
-                            -
-                        @endif
-                    </strong></span>
-                    <span class="text-surface-300">•</span>
-                    <span>Jadwal: <strong class="text-charcoal">
-                        @if($lainnya->planned_start && $lainnya->planned_end)
-                            {{ $lainnya->planned_start->format('d M Y') }} s/d {{ $lainnya->planned_end->format('d M Y') }}
-                        @else
-                            Belum dijadwalkan
-                        @endif
-                    </strong></span>
-                </div>
-            </div>
-            
-            <div class="flex flex-col sm:flex-row items-center gap-3 flex-shrink-0">
-                <div class="flex gap-2">
-                    @can('pkpt.edit')
-                    <a href="{{ route('pkpt.lainnya.edit', $lainnya) }}" class="btn-secondary text-sm flex items-center shadow-sm">
-                        <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
-                        Edit
-                    </a>
-                    @endcan
-                    <a href="{{ route('pkpt.lainnya.index') }}" class="btn-secondary text-sm flex items-center shadow-sm">
-                        <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
-                        Kembali
-                    </a>
-                </div>
-            </div>
-        </div>
-    </div>
+    @php
+        $auditeeText = '-';
+        if ($lainnya->auditeeDepartment) {
+            $auditeeText = $lainnya->auditeeDepartment->code . ' - ' . $lainnya->auditeeDepartment->name;
+        } elseif ($lainnya->custom_auditee_name) {
+            $auditeeText = $lainnya->custom_auditee_name . ' (Lainnya)';
+        }
 
-    @if($lainnya->attachment_path && \Illuminate\Support\Facades\Storage::disk('public')->exists($lainnya->attachment_path))
+        $jadwalText = ($lainnya->planned_start && $lainnya->planned_end)
+            ? $lainnya->planned_start->format('d M Y') . ' s/d ' . $lainnya->planned_end->format('d M Y')
+            : 'Belum dijadwalkan';
+    @endphp
+    <x-detail-header
+        :title="$lainnya->audit_object"
+        :backUrl="route('pkpt.lainnya.index')"
+        :meta="[
+            ['label' => 'Terkait PKPT', 'value' => ($lainnya->pkpt->title ?? '-') . ' (' . ($lainnya->pkpt->period_year ?? '-') . ')'],
+            ['label' => 'Auditee', 'value' => $auditeeText],
+            ['label' => 'Jadwal', 'value' => $jadwalText],
+        ]"
+    >
+        <x-slot:actions>
+            @can('pkpt.edit')
+                <a href="{{ route('pkpt.lainnya.edit', $lainnya) }}" class="btn-secondary bg-white text-sm shadow-2xs">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                    <span>Edit</span>
+                </a>
+            @endcan
+        </x-slot:actions>
+    </x-detail-header>
+
+    @if($lainnya->attachment_path && \App\Support\DocumentStorage::exists($lainnya->attachment_path))
     @php
         $fileName = basename($lainnya->attachment_path);
         $ext = strtolower(pathinfo($fileName, PATHINFO_EXTENSION));
@@ -92,10 +79,10 @@
                     </div>
                 </div>
                 <div class="flex items-center gap-1.5 flex-shrink-0 self-end sm:self-auto">
-                    <a href="{{ Storage::url($lainnya->attachment_path) }}" target="_blank" class="btn-icon bg-primary-500 text-white hover:bg-primary-600 shadow-sm transition-all" title="Lihat Dokumen">
+                    <a href="{{ route('pkpt.lainnya.view-file', $lainnya) }}" target="_blank" class="btn-icon bg-primary-500 text-white hover:bg-primary-600 shadow-sm transition-all" title="Lihat Dokumen">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
                     </a>
-                    <a href="{{ Storage::url($lainnya->attachment_path) }}" download class="btn-icon bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm transition-all" title="Unduh Dokumen">
+                    <a href="{{ route('pkpt.lainnya.download', $lainnya) }}" class="btn-icon bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm transition-all" title="Unduh Dokumen">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
                     </a>
                 </div>

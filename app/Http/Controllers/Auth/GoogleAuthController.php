@@ -84,8 +84,9 @@ class GoogleAuthController extends Controller
         $user = User::where('email', $email)->first();
 
         if (!$user) {
-            // Auto-create new user with data from Google Workspace SSO
-            // Role & Department will be selected by the user during onboarding (/complete-profile)
+            // Auto-create unregistered @peb.co.id user without a role.
+            // Self-onboarding only allows selecting Auditee roles & official divisions;
+            // privileged roles (admin, auditor, kspi, komisaris, direktur) must be created by Admin first.
             $user = User::create([
                 'name'          => $googleUser->getName() ?: explode('@', $email)[0],
                 'email'         => $email,
@@ -106,8 +107,17 @@ class GoogleAuthController extends Controller
                 );
             }
 
-            // Update Google ID and Avatar if provided
+            // Ensure SPI accounts provisioned with kspi/auditor roles always resolve to their SPI department
             $updates = [];
+            if (empty($user->department_id) && $user->hasAnyRole(['kspi', 'auditor'])) {
+                $primaryRole = $user->hasRole('kspi') ? 'kspi' : 'auditor';
+                $resolvedDeptId = User::resolveDepartmentForRole($primaryRole);
+                if ($resolvedDeptId) {
+                    $updates['department_id'] = $resolvedDeptId;
+                }
+            }
+
+            // Update Google ID and Avatar if provided
             if ($user->google_id !== $googleUser->getId()) {
                 $updates['google_id'] = $googleUser->getId();
             }
@@ -137,11 +147,11 @@ class GoogleAuthController extends Controller
             \Illuminate\Support\Facades\Log::warning('Failed to write audit log on Google login: ' . $e->getMessage());
         }
 
-        // Check if user profile is complete (NIP, Role, and Department if required)
+        // Unregistered/incomplete Auditee users must finish NIP, Auditee Role, and Official Division selection
         if (!$user->isProfileComplete()) {
             return redirect()->route('profile.complete')->with(
                 'info',
-                'Selamat datang di SIMAK, ' . $user->name . '! Silakan lengkapi NIP, Role, dan Bidang (Departemen) Anda terlebih dahulu.'
+                'Selamat datang di SIMAK, ' . $user->name . '! Silakan lengkapi NIP, Role Auditee, dan Bidang (Departemen) Anda terlebih dahulu.'
             );
         }
 

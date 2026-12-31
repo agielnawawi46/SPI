@@ -192,15 +192,20 @@ class User extends Authenticatable
     }
 
     /**
-     * Check if user has completed their profile onboarding (NIP, Role, and Department if required).
+     * Check if user is ready to access the application.
+     *
+     * - Unregistered Google SSO users start with no role and must complete onboarding.
+     * - Privileged roles (admin, auditor, kspi, direktur, komisaris) can only be provisioned by Admin
+     *   and may enter directly even if NIP was left optional during Admin creation.
+     * - Auditee roles require an assigned official department.
      */
     public function isProfileComplete(): bool
     {
-        if (empty($this->nip) || $this->roles()->count() === 0) {
+        if ($this->roles()->count() === 0) {
             return false;
         }
 
-        if ($this->isStandaloneRole()) {
+        if ($this->hasAnyRole(self::PRIVILEGED_ROLES)) {
             return true;
         }
 

@@ -44,6 +44,8 @@ class ProfileCompletionTest extends TestCase
         $response->assertDontSee('value="direktur"', false);
         $response->assertDontSee('value="komisaris"', false);
         $response->assertDontSee('value="admin"', false);
+        $response->assertDontSee('name="custom_department"', false);
+        $response->assertDontSee('lainDeptId', false);
     }
 
     public function test_self_onboarding_user_cannot_self_assign_privileged_roles(): void
@@ -77,15 +79,17 @@ class ProfileCompletionTest extends TestCase
             'is_active' => true,
         ]);
 
-        $spiDept = Department::where('code', 'SPI')->first();
+        foreach (['SPI', 'ST_AUDIT'] as $spiCode) {
+            $spiDept = Department::where('code', $spiCode)->firstOrFail();
 
-        $this->actingAs($user)
-            ->post(route('profile.complete.store'), [
-                'nip' => 'PEB-9099',
-                'role' => 'staff',
-                'department_id' => $spiDept->id,
-            ])
-            ->assertSessionHasErrors('department_id');
+            $this->actingAs($user)
+                ->post(route('profile.complete.store'), [
+                    'nip' => 'PEB-9099',
+                    'role' => 'staff',
+                    'department_id' => $spiDept->id,
+                ])
+                ->assertSessionHasErrors('department_id');
+        }
     }
 
     public function test_non_standalone_role_requires_department(): void
@@ -132,75 +136,13 @@ class ProfileCompletionTest extends TestCase
         $this->assertTrue($user->isProfileComplete());
     }
 
-    public function test_pre_provisioned_privileged_users_have_locked_role_and_automatic_department(): void
+    public function test_admin_provisioned_privileged_and_auditee_users_can_enter_dashboard_directly_without_nip(): void
     {
-        $spiDept = Department::where('code', 'SPI')->first();
-        $auditDept = Department::where('code', 'ST_AUDIT')->first();
+        $spiDept = Department::where('code', 'SPI')->firstOrFail();
+        $auditDept = Department::where('code', 'ST_AUDIT')->firstOrFail();
+        $keuDept = Department::where('code', 'KEU')->firstOrFail();
+        $kapDept = Department::where('code', 'ST_KAP')->firstOrFail();
 
-        // 1. Pre-provisioned Auditor (only missing NIP) sees locked role and gets ST_AUDIT automatically
-        $auditor = User::create([
-            'name' => 'Auditor Pre',
-            'email' => 'auditor.pre@peb.co.id',
-            'is_active' => true,
-        ]);
-        $auditor->assignRole('auditor');
-
-        $this->actingAs($auditor)
-            ->get(route('profile.complete'))
-            ->assertStatus(200)
-            ->assertSee('Ditetapkan Admin');
-
-        // Cannot tamper role to kspi
-        $this->actingAs($auditor)
-            ->post(route('profile.complete.store'), [
-                'nip' => 'PEB-9004',
-                'role' => 'kspi',
-            ])
-            ->assertSessionHasErrors('role');
-
-        // Valid submit with locked role auto-assigns ST_AUDIT without needing department_id input
-        $this->actingAs($auditor)
-            ->post(route('profile.complete.store'), [
-                'nip' => 'PEB-9004',
-                'role' => 'auditor',
-                'department_id' => '',
-            ])
-            ->assertRedirect(route('dashboard'));
-
-        $auditor->refresh();
-        $this->assertEquals('PEB-9004', $auditor->nip);
-        $this->assertEquals($auditDept->id, $auditor->department_id);
-        $this->assertTrue($auditor->isProfileComplete());
-
-        // 2. Pre-provisioned Direktur completes NIP with null department_id
-        $direktur = User::create([
-            'name' => 'Direktur Pre',
-            'email' => 'direktur.pre@peb.co.id',
-            'is_active' => true,
-        ]);
-        $direktur->assignRole('direktur');
-
-        $this->actingAs($direktur)
-            ->post(route('profile.complete.store'), [
-                'nip' => 'PEB-9006',
-                'role' => 'direktur',
-                'department_id' => '',
-                'position' => 'Direktur Utama',
-            ])
-            ->assertRedirect(route('dashboard'));
-
-        $direktur->refresh();
-        $this->assertEquals('PEB-9006', $direktur->nip);
-        $this->assertNull($direktur->department_id);
-        $this->assertTrue($direktur->hasRole('direktur'));
-        $this->assertTrue($direktur->isProfileComplete());
-
-        // Visiting complete-profile again should redirect straight to dashboard (no loop)
-        $this->actingAs($direktur)
-            ->get(route('profile.complete'))
-            ->assertRedirect(route('dashboard'));
-
-        // 3. Admin creating KSPI, Auditor, and Admin users doesn't need manual department selection
         $admin = User::create([
             'name' => 'Admin Pembuat',
             'email' => 'admin.maker@peb.co.id',
@@ -210,57 +152,70 @@ class ProfileCompletionTest extends TestCase
         $admin->assignRole('admin');
         $this->assertTrue($admin->isProfileComplete());
 
+        $privilegedCases = [
+            ['email' => 'Admin.Kedua@PEB.CO.ID', 'role' => 'admin', 'expected_dept' => null],
+            ['email' => 'Auditor.Baru@peb.co.id', 'role' => 'auditor', 'expected_dept' => $auditDept->id],
+            ['email' => 'KSPI.Baru@peb.co.id', 'role' => 'kspi', 'expected_dept' => $spiDept->id],
+            ['email' => 'Komisaris.Baru@peb.co.id', 'role' => 'komisaris', 'expected_dept' => null],
+            ['email' => 'Direktur.Baru@peb.co.id', 'role' => 'direktur', 'expected_dept' => null],
+        ];
+
+        foreach ($privilegedCases as $case) {
+            $this->actingAs($admin)
+                ->post(route('admin.users.store'), [
+                    'name' => 'User ' . $case['role'],
+                    'email' => $case['email'],
+                    'role' => $case['role'],
+                    'auth_via_google' => '1',
+                    'department_id' => $keuDept->id,
+                    'is_active' => '1',
+                ])
+                ->assertRedirect(route('admin.users.index'));
+
+            $created = User::where('email', strtolower($case['email']))->firstOrFail();
+            $this->assertSame($case['expected_dept'], $created->department_id);
+            $this->assertNull($created->nip);
+            $this->assertTrue($created->isProfileComplete());
+
+            // Admin-provisioned privileged user enters Dashboard directly without NIP
+            $this->actingAs($created)
+                ->get(route('dashboard'))
+                ->assertStatus(200);
+
+            // Visiting /complete-profile redirects straight back to dashboard
+            $this->actingAs($created)
+                ->get(route('profile.complete'))
+                ->assertRedirect(route('dashboard'));
+
+            // Cannot tamper role or department via direct POST /complete-profile
+            $this->actingAs($created)
+                ->post(route('profile.complete.store'), [
+                    'nip' => 'HACK-001',
+                    'role' => 'staff',
+                    'department_id' => $kapDept->id,
+                ])
+                ->assertRedirect(route('dashboard'));
+
+            $this->assertTrue($created->fresh()->hasRole($case['role']));
+        }
+
+        // Pre-provisioned Auditee created by Admin with department (even without NIP) also enters dashboard directly
         $this->actingAs($admin)
             ->post(route('admin.users.store'), [
-                'name' => 'KSPI Baru',
-                'email' => 'kspi.baru@peb.co.id',
-                'role' => 'kspi',
+                'name' => 'Staff Admin Created',
+                'email' => 'staff.pre@peb.co.id',
+                'role' => 'staff',
                 'auth_via_google' => '1',
-                'department_id' => '',
+                'department_id' => $kapDept->id,
                 'is_active' => '1',
             ])
             ->assertRedirect(route('admin.users.index'));
 
-        $this->assertDatabaseHas('users', [
-            'email' => 'kspi.baru@peb.co.id',
-            'department_id' => $spiDept->id,
-        ]);
-
-        // Admin creating Auditor & Admin without department_id auto-resolves ST_AUDIT and null
-        $this->actingAs($admin)
-            ->post(route('admin.users.store'), [
-                'name' => 'Auditor Baru',
-                'email' => 'auditor.baru@peb.co.id',
-                'role' => 'auditor',
-                'auth_via_google' => '1',
-                'department_id' => '',
-                'is_active' => '1',
-            ])
-            ->assertRedirect(route('admin.users.index'));
-
-        $this->assertDatabaseHas('users', [
-            'email' => 'auditor.baru@peb.co.id',
-            'department_id' => $auditDept->id,
-        ]);
-
-        $this->actingAs($admin)
-            ->post(route('admin.users.store'), [
-                'name' => 'Admin Kedua',
-                'email' => 'admin.kedua@peb.co.id',
-                'role' => 'admin',
-                'auth_via_google' => '1',
-                'department_id' => $spiDept->id,
-                'is_active' => '1',
-            ])
-            ->assertRedirect(route('admin.users.index'));
-
-        $this->assertDatabaseHas('users', [
-            'email' => 'admin.kedua@peb.co.id',
-            'department_id' => null,
-        ]);
+        $staffPre = User::where('email', 'staff.pre@peb.co.id')->firstOrFail();
+        $this->assertTrue($staffPre->isProfileComplete());
+        $this->actingAs($staffPre)->get(route('dashboard'))->assertStatus(200);
 
         // Admin updating an existing Auditee user to Auditor auto-resolves ST_AUDIT; updating to Admin clears to null
-        $keuDept = Department::where('code', 'KEU')->first();
         $promotedUser = User::create([
             'name' => 'Staff Promoted',
             'email' => 'promoted@peb.co.id',
@@ -307,30 +262,27 @@ class ProfileCompletionTest extends TestCase
         $this->assertEquals($keuDept->id, User::resolveDepartmentForRole('manager', $keuDept->id));
     }
 
-    public function test_user_can_select_custom_department_via_lain(): void
+    public function test_self_onboarding_user_cannot_select_lain_or_create_custom_department(): void
     {
         $user = User::create([
-            'name' => 'Pegawai Unit Khusus',
+            'name' => 'Pegawai Baru',
             'email' => 'khusus@peb.co.id',
             'is_active' => true,
         ]);
 
-        $lainDept = Department::where('code', 'LAIN')->first();
+        $lainDept = Department::where('code', 'LAIN')->firstOrFail();
 
         $this->actingAs($user)
             ->post(route('profile.complete.store'), [
                 'nip' => 'PEB-9005',
                 'role' => 'staff',
                 'department_id' => $lainDept->id,
-                'custom_department' => 'Unit Transformasi Digital',
+                'custom_department' => 'Direktur Palsu',
             ])
-            ->assertRedirect(route('dashboard'));
+            ->assertSessionHasErrors('department_id');
 
-        $user->refresh();
-        $this->assertTrue($user->hasRole('staff'));
-        $this->assertNotNull($user->department);
-        $this->assertEquals('Unit Transformasi Digital', $user->department->name);
-        $this->assertTrue($user->isProfileComplete());
+        $this->assertDatabaseMissing('departments', ['name' => 'Direktur Palsu']);
+        $this->assertFalse($user->fresh()->isProfileComplete());
     }
 
     public function test_admin_user_create_and_edit_pages_still_load_structured_departments(): void

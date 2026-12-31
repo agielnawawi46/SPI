@@ -128,42 +128,25 @@
                                 'manager'   => 'Manager (Kepala Bidang / Divisi)',
                                 'asman'     => 'Assistant Manager (Kepala Sub-Bidang)',
                                 'staff'     => 'Staff (Auditee Unit Kerja)',
-                                'kspi'      => 'KSPI (Kepala Satuan Pengawasan Intern)',
-                                'auditor'   => 'Auditor (Staf Auditor SPI)',
-                                'direktur'  => 'Direktur (Direksi)',
-                                'komisaris' => 'Komisaris (Dewan Komisaris)',
-                                'admin'     => 'Admin (Administrator Sistem)',
                             ];
                         @endphp
 
-                        @if($isRoleLocked)
-                            <input type="hidden" name="role" value="{{ $initialRole }}">
-                            <div class="form-input flex items-center justify-between min-h-[44px] bg-primary-50/40 border-primary-200 select-none">
-                                <span class="text-sm font-semibold text-charcoal">
-                                    {{ $roleLabels[$initialRole] ?? ucfirst(str_replace('_', ' ', $initialRole)) }}
-                                </span>
-                                <span class="text-[10px] font-bold uppercase bg-primary-100 text-primary-700 px-2 py-0.5 rounded border border-primary-200 flex-shrink-0">
-                                    Ditetapkan Admin
-                                </span>
-                            </div>
-                        @else
-                            <select name="role"
-                                    id="role"
-                                    x-model="selectedRole"
-                                    required
-                                    class="form-select @error('role') !border-red-500 @enderror"
-                                    :class="{ '!border-amber-500 ring-2 ring-amber-500/20': roleHighlight }">
-                                <option value="">-- Pilih Role Pengguna --</option>
-                                @foreach($roles as $role)
-                                    <option value="{{ $role->name }}">
-                                        {{ $roleLabels[$role->name] ?? ucfirst(str_replace('_', ' ', $role->name)) }}
-                                    </option>
-                                @endforeach
-                            </select>
-                            <p class="mt-1.5 text-[11px] text-charcoal-muted">
-                                Peran internal SPI (KSPI/Auditor), Direksi, Komisaris, dan Admin ditetapkan langsung oleh Administrator SPI.
-                            </p>
-                        @endif
+                        <select name="role"
+                                id="role"
+                                x-model="selectedRole"
+                                required
+                                class="form-select @error('role') !border-red-500 @enderror"
+                                :class="{ '!border-amber-500 ring-2 ring-amber-500/20': roleHighlight }">
+                            <option value="">-- Pilih Role Auditee --</option>
+                            @foreach($roles as $role)
+                                <option value="{{ $role->name }}">
+                                    {{ $roleLabels[$role->name] ?? ucfirst(str_replace('_', ' ', $role->name)) }}
+                                </option>
+                            @endforeach
+                        </select>
+                        <p class="mt-1.5 text-[11px] text-charcoal-muted">
+                            Khusus untuk peran Auditee (Manager, Asman, Staff). Peran Admin, Auditor, KSPI, Komisaris, dan Direktur hanya dapat didaftarkan oleh Administrator dan dapat langsung masuk menggunakan akun <strong>@peb.co.id</strong>.
+                        </p>
 
                         @error('role')
                             <p class="form-error">{{ $message }}</p>
@@ -177,26 +160,15 @@
                     <div>
                         <div class="flex items-center justify-between mb-1.5">
                             <label class="block text-xs font-semibold text-charcoal">
-                                Bidang <span class="text-red-500" x-show="!isStandaloneRole">*</span>
+                                Bidang <span class="text-red-500">*</span>
                             </label>
                             <span class="text-[11px] text-primary-700 font-medium" x-show="selectedRole" x-cloak x-text="activeRoleLevelLabel"></span>
                         </div>
 
-                        <input type="hidden" name="department_id" :value="isStandaloneRole ? '' : selectedDept">
-
-                        {{-- State 0: Auto / Standalone Role (SPI, Admin, Direktur, Komisaris) --}}
-                        <template x-if="isStandaloneRole">
-                            <div class="form-input flex items-center justify-between min-h-[44px] bg-surface-50 border-surface-200 cursor-not-allowed select-none">
-                                <div class="min-w-0 pr-2">
-                                    <span class="text-xs font-semibold text-charcoal block truncate" x-text="standaloneTitle"></span>
-                                    <span class="text-[11px] text-charcoal-muted block truncate" x-text="standaloneSubtitle"></span>
-                                </div>
-                                <span class="text-[10px] font-semibold uppercase bg-surface-200/80 text-charcoal-muted px-2 py-0.5 rounded flex-shrink-0" x-text="standaloneBadge"></span>
-                            </div>
-                        </template>
+                        <input type="hidden" name="department_id" :value="selectedDept">
 
                         {{-- State 1: No Role Selected Yet --}}
-                        <template x-if="!selectedRole && !isStandaloneRole">
+                        <template x-if="!selectedRole">
                             <div @click="openModal()"
                                  class="form-input flex items-center justify-between min-h-[44px] cursor-pointer hover:border-amber-400 bg-surface-50/70 transition-all select-none border-dashed"
                                  :class="{ '!border-red-400 bg-red-50/20': hasDeptError }">
@@ -211,7 +183,7 @@
                         </template>
 
                         {{-- State 2: Role Selected, Department Not Chosen --}}
-                        <template x-if="selectedRole && !isStandaloneRole && !selectedDepartmentObj">
+                        <template x-if="selectedRole && !selectedDepartmentObj">
                             <div @click="openModal()"
                                  class="form-input flex items-center justify-between min-h-[44px] cursor-pointer hover:border-primary-400 hover:bg-primary-50/20 transition-all select-none"
                                  :class="{ '!border-red-400 bg-red-50/20': hasDeptError }">
@@ -224,7 +196,7 @@
                         </template>
 
                         {{-- State 3: Department Selected --}}
-                        <template x-if="selectedRole && !isStandaloneRole && selectedDepartmentObj">
+                        <template x-if="selectedRole && selectedDepartmentObj">
                             <div @click="openModal()"
                                  class="form-input flex items-center justify-between min-h-[44px] cursor-pointer hover:border-primary-400 transition-all select-none bg-primary-50/30 border-primary-200">
                                 <div class="flex items-center gap-2.5 min-w-0 pr-2">
@@ -245,23 +217,8 @@
                             </div>
                         </template>
 
-                        {{-- Custom department field when LAIN is selected --}}
-                        <template x-if="!isStandaloneRole && String(selectedDept) === String(lainDeptId)">
-                            <div class="mt-2.5">
-                                <input type="text"
-                                       name="custom_department"
-                                       placeholder="Masukkan nama bidang / unit kerja baru..."
-                                       class="form-input @error('custom_department') !border-red-500 @enderror"
-                                       value="{{ old('custom_department') }}"
-                                       required>
-                            </div>
-                        </template>
-
                         <p x-show="deptClientError" x-cloak class="form-error" x-text="deptClientError"></p>
                         @error('department_id')
-                            <p class="form-error">{{ $message }}</p>
-                        @enderror
-                        @error('custom_department')
                             <p class="form-error">{{ $message }}</p>
                         @enderror
                     </div>
@@ -434,34 +391,9 @@
             deptClientError: '',
             hasServerDeptError: {{ $errors->has('department_id') ? 'true' : 'false' }},
             departments: @json($departments),
-            lainDeptId: '{{ $lainDeptId }}',
 
             get hasDeptError() {
                 return this.hasServerDeptError || !!this.deptClientError;
-            },
-
-            get isStandaloneRole() {
-                return ['direktur', 'komisaris', 'admin', 'kspi', 'auditor'].includes(this.selectedRole?.toLowerCase());
-            },
-
-            get standaloneTitle() {
-                const role = this.selectedRole?.toLowerCase();
-                if (role === 'kspi' || role === 'auditor') return 'Satuan Pengawasan Intern (SPI)';
-                if (role === 'admin') return 'Administrator Sistem (Tanpa Bidang)';
-                return 'Berdiri Sendiri (Tanpa Bidang)';
-            },
-
-            get standaloneSubtitle() {
-                const role = this.selectedRole?.toLowerCase();
-                if (role === 'kspi') return 'Bidang ditetapkan otomatis sebagai Kepala SPI.';
-                if (role === 'auditor') return 'Bidang ditetapkan otomatis sebagai Auditor SPI.';
-                if (role === 'admin') return 'Mengelola sistem secara menyeluruh tanpa terikat bidang.';
-                return 'Role ini menaungi seluruh organisasi dan tidak terikat bidang.';
-            },
-
-            get standaloneBadge() {
-                const role = this.selectedRole?.toLowerCase();
-                return (role === 'kspi' || role === 'auditor') ? 'Otomatis (SPI)' : 'Berdiri Sendiri';
             },
 
             get activeRoleLevelLabel() {
@@ -470,11 +402,6 @@
                     'manager': 'Tingkat Manager',
                     'asman': 'Tingkat Assistant Manager',
                     'staff': 'Tingkat Staff Unit',
-                    'kspi': 'Kepala SPI (Otomatis)',
-                    'auditor': 'Auditor SPI (Otomatis)',
-                    'direktur': 'Direksi',
-                    'komisaris': 'Dewan Komisaris',
-                    'admin': 'Administrator',
                 };
                 return map[role] || '';
             },
@@ -484,14 +411,12 @@
                     'manager': 'Bidang (Manager)',
                     'asman': 'Sub-Bidang (Asman)',
                     'staff': 'Unit Kerja (Staff)',
-                    'kspi': 'Unit SPI',
-                    'auditor': 'Unit Auditor SPI',
                 };
                 return map[this.selectedRole?.toLowerCase()] || 'Bidang';
             },
 
             get availableCountText() {
-                const count = this.filteredDepartments.filter(d => String(d.id) !== String(this.lainDeptId)).length;
+                const count = this.filteredDepartments.length;
                 if (this.selectedRole === 'asman') return `${count} Sub-bidang`;
                 if (this.selectedRole === 'staff') return `${count} Unit Kerja`;
                 if (this.selectedRole === 'manager') return `${count} Bidang`;
@@ -499,22 +424,20 @@
             },
 
             get modalTitle() {
-                if (this.showAllDepartments) return 'Semua Bidang Organisasi';
+                if (this.showAllDepartments) return 'Semua Bidang Auditee Resmi';
                 const map = {
                     'manager': 'Pilih Bidang (Manager)',
                     'asman': 'Pilih Sub-Bidang (Asman)',
                     'staff': 'Pilih Unit Kerja (Staff)',
-                    'kspi': 'Pilih Unit SPI',
-                    'auditor': 'Pilih Unit Auditor SPI',
                 };
                 return map[this.selectedRole?.toLowerCase()] || 'Pilih Bidang';
             },
 
             get modalSubtitle() {
                 if (this.showAllDepartments) {
-                    return `Menampilkan seluruh ${this.departments.length} bidang struktur organisasi`;
+                    return `Menampilkan seluruh ${this.departments.length} bidang auditee resmi`;
                 }
-                const counts = this.visibleDepartmentList.filter(d => String(d.id) !== String(this.lainDeptId)).length;
+                const counts = this.visibleDepartmentList.length;
                 return `${counts} bidang sesuai ${this.activeRoleLevelLabel}`;
             },
 
@@ -526,22 +449,16 @@
                 const role = this.selectedRole.toLowerCase();
 
                 if (role === 'manager') {
-                    return this.departments.filter(d => d.level === 'manager' || String(d.id) === String(this.lainDeptId));
+                    return this.departments.filter(d => d.level === 'manager');
                 }
                 if (role === 'asman') {
-                    return this.departments.filter(d => d.level === 'asman' || String(d.id) === String(this.lainDeptId));
+                    return this.departments.filter(d => d.level === 'asman');
                 }
                 if (role === 'staff') {
-                    return this.departments.filter(d => d.level === 'staff' || String(d.id) === String(this.lainDeptId));
-                }
-                if (role === 'kspi') {
-                    return this.departments.filter(d => d.level === 'kspi' || String(d.id) === String(this.lainDeptId));
-                }
-                if (role === 'auditor') {
-                    return this.departments.filter(d => d.level === 'auditor' || d.level === 'kspi' || String(d.id) === String(this.lainDeptId));
+                    return this.departments.filter(d => d.level === 'staff');
                 }
 
-                return this.departments;
+                return [];
             },
 
             get visibleDepartmentList() {
@@ -550,11 +467,7 @@
                 if (!this.showAllDepartments) {
                     list = this.filteredDepartments;
                 } else if (this.activeLevelTab !== 'all') {
-                    if (this.activeLevelTab === 'spi') {
-                        list = list.filter(d => d.level === 'kspi' || d.level === 'auditor' || String(d.id) === String(this.lainDeptId));
-                    } else {
-                        list = list.filter(d => d.level === this.activeLevelTab || String(d.id) === String(this.lainDeptId));
-                    }
+                    list = list.filter(d => d.level === this.activeLevelTab);
                 }
 
                 if (this.searchQuery && this.searchQuery.trim() !== '') {
@@ -592,9 +505,6 @@
             },
 
             countByLevel(level) {
-                if (level === 'spi') {
-                    return this.departments.filter(d => d.level === 'kspi' || d.level === 'auditor').length;
-                }
                 return this.departments.filter(d => d.level === level).length;
             },
 
@@ -609,13 +519,8 @@
                 this.roleHighlight = false;
                 this.deptClientError = '';
 
-                if (this.isStandaloneRole) {
-                    this.selectedDept = '';
-                    return;
-                }
-
                 const isValid = this.filteredDepartments.some(d => String(d.id) === String(this.selectedDept));
-                if (!isValid && this.selectedDept && String(this.selectedDept) !== String(this.lainDeptId)) {
+                if (!isValid && this.selectedDept) {
                     this.selectedDept = '';
                 }
             },
@@ -634,9 +539,6 @@
             },
 
             openModal() {
-                if (this.isStandaloneRole) {
-                    return;
-                }
                 if (!this.selectedRole) {
                     this.promptRoleFirst();
                     return;
@@ -663,15 +565,6 @@
                 this.deptClientError = '';
                 this.hasServerDeptError = false;
                 this.modalOpen = false;
-                if (String(dept.id) === String(this.lainDeptId)) {
-                    this.$nextTick(() => {
-                        const el = document.querySelector('input[name="custom_department"]');
-                        if (el) {
-                            el.focus();
-                            el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                        }
-                    });
-                }
             },
 
             clearSelection() {
@@ -689,9 +582,9 @@
                     return;
                 }
 
-                if (!this.isStandaloneRole && !this.selectedDept) {
+                if (!this.selectedDept) {
                     event.preventDefault();
-                    this.deptClientError = 'Silakan pilih Bidang sesuai Role Anda.';
+                    this.deptClientError = 'Silakan pilih Bidang resmi sesuai Role Anda.';
                     this.openModal();
                     return;
                 }

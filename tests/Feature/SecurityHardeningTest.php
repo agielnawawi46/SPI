@@ -9,6 +9,7 @@ use App\Models\DocumentType;
 use App\Models\FollowUp;
 use App\Models\FollowUpEvidence;
 use App\Models\Pkpt;
+use App\Models\PkptItem;
 use App\Models\User;
 use App\Support\DocumentStorage;
 use Database\Seeders\DepartmentSeeder;
@@ -424,5 +425,106 @@ class SecurityHardeningTest extends TestCase
         } finally {
             @unlink($tmpZip);
         }
+    }
+
+    public function test_qa_and_pkpt_lainnya_use_protected_private_storage_routes(): void
+    {
+        $auditor = $this->makeUser('auditor', $this->spiDept, 'auditor');
+        $keuManager = $this->makeUser('manager', $this->keuDept, 'keu-mgr');
+
+        // 1. QA upload-only document (PK-QA) links via attachments.view & attachments.download
+        $pkQaType = DocumentType::where('slug', 'pk-qa')->firstOrFail();
+        $qaDoc = Document::create([
+            'document_type_id' => $pkQaType->id,
+            'created_by' => $auditor->id,
+            'title' => 'Program Kerja QA 2026',
+            'audit_type' => 'qa',
+            'status' => Document::STATUS_DRAFT,
+        ]);
+
+        $qaPath = UploadedFile::fake()
+            ->create('pk-qa-2026.pdf', 24, 'application/pdf')
+            ->store('qa/attachments', DocumentStorage::PRIVATE_DISK);
+        Storage::disk('local')->assertExists($qaPath);
+        Storage::disk('public')->assertMissing($qaPath);
+
+        $qaAttachment = DocumentAttachment::create([
+            'document_id' => $qaDoc->id,
+            'uploaded_by' => $auditor->id,
+            'file_name' => 'pk-qa-2026.pdf',
+            'file_path' => $qaPath,
+            'file_type' => 'application/pdf',
+            'file_size' => 24576,
+            'category' => DocumentAttachment::CATEGORY_SUPPORTING,
+        ]);
+
+        $qaResp = $this->actingAs($auditor)->get(route('other-activities.qa.show', $qaDoc));
+        $qaResp->assertStatus(200)
+            ->assertSee(route('attachments.view', $qaAttachment->id))
+            ->assertSee(route('attachments.download', $qaAttachment->id))
+            ->assertDontSee('/storage/' . $qaPath);
+
+        $this->actingAs($auditor)
+            ->get(route('attachments.view', $qaAttachment->id))
+            ->assertStatus(200);
+        $this->actingAs($auditor)
+            ->get(route('attachments.download', $qaAttachment->id))
+            ->assertStatus(200);
+
+        $this->actingAs($keuManager)
+            ->get(route('attachments.view', $qaAttachment->id))
+            ->assertStatus(403);
+        $this->actingAs($keuManager)
+            ->get(route('attachments.download', $qaAttachment->id))
+            ->assertStatus(403);
+
+        // 2. PKPT Lainnya links via pkpt.lainnya.view-file & pkpt.lainnya.download
+        $pkpt = Pkpt::create([
+            'title' => 'PKPT 2026 Lainnya',
+            'period_year' => 2026,
+            'status' => 'draft',
+            'created_by' => $auditor->id,
+        ]);
+
+        $lainnyaPath = UploadedFile::fake()
+            ->create('objek-lainnya.pdf', 20, 'application/pdf')
+            ->store('pkpt-lainnya', DocumentStorage::PRIVATE_DISK);
+        Storage::disk('local')->assertExists($lainnyaPath);
+        Storage::disk('public')->assertMissing($lainnyaPath);
+
+        $lainnya = PkptItem::create([
+            'pkpt_id' => $pkpt->id,
+            'audit_object' => 'Audit Pengadaan Energi',
+            'audit_type' => 'terjadwal',
+            'auditee_department_id' => $this->keuDept->id,
+            'attachment_path' => $lainnyaPath,
+        ]);
+
+        $this->actingAs($auditor)
+            ->get(route('pkpt.lainnya.index'))
+            ->assertStatus(200)
+            ->assertSee(route('pkpt.lainnya.download', $lainnya))
+            ->assertDontSee('/storage/' . $lainnyaPath);
+
+        $this->actingAs($auditor)
+            ->get(route('pkpt.lainnya.show', $lainnya))
+            ->assertStatus(200)
+            ->assertSee(route('pkpt.lainnya.view-file', $lainnya))
+            ->assertSee(route('pkpt.lainnya.download', $lainnya))
+            ->assertDontSee('/storage/' . $lainnyaPath);
+
+        $this->actingAs($auditor)
+            ->get(route('pkpt.lainnya.view-file', $lainnya))
+            ->assertStatus(200);
+        $this->actingAs($auditor)
+            ->get(route('pkpt.lainnya.download', $lainnya))
+            ->assertStatus(200);
+
+        $this->actingAs($keuManager)
+            ->get(route('pkpt.lainnya.view-file', $lainnya))
+            ->assertStatus(403);
+        $this->actingAs($keuManager)
+            ->get(route('pkpt.lainnya.download', $lainnya))
+            ->assertStatus(403);
     }
 }

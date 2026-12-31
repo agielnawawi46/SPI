@@ -15,47 +15,45 @@
 <div class="space-y-6">
     
     {{-- PKPT Header Info --}}
-    <div class="card">
-        <div class="card-header flex flex-col md:flex-row md:items-start justify-between gap-4">
-            <div>
-                <h2 class="card-title text-xl font-bold text-charcoal">{{ $pkpt->title }}</h2>
-                <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-charcoal-muted mt-2">
-                    <span>Tahun Periode: <strong class="text-charcoal">{{ $pkpt->period_year }}</strong></span>
-                    <span class="text-surface-300">•</span>
-                    <span>Dibuat oleh <strong class="text-charcoal">{{ $pkpt->creator->name ?? '-' }}</strong> pada {{ $pkpt->created_at->format('d F Y') }}</span>
-                </div>
-            </div>
-            
-            <div class="flex flex-col sm:flex-row items-center gap-3 flex-shrink-0">
-                <span class="badge {{ match($pkpt->status) { 'draft' => 'badge-draft', 'pending_kspi', 'pending_direktur' => 'badge-pending', 'approved' => 'badge-approved', 'rejected' => 'badge-rejected', default => 'badge-draft' } }}">
-                    {{ $pkpt->status_label }}
-                </span>
-                
-                <div class="flex items-center gap-2">
-                    @can('pkpt.edit')
-                    <a href="{{ route('pkpt.edit', $pkpt) }}" class="btn-secondary text-sm flex items-center shadow-sm">
-                        <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
-                        Edit
-                    </a>
-                    @endcan
-                    @can('pkpt.delete')
-                    <form action="{{ route('pkpt.destroy', $pkpt) }}" method="POST" class="inline m-0 p-0" onsubmit="return confirm('Apakah Anda yakin ingin menghapus PKPT {{ addslashes($pkpt->title) }}? Data yang dihapus tidak dapat dikembalikan.')">
-                        @csrf
-                        @method('DELETE')
-                        <button type="submit" class="btn-secondary text-red-600 border-red-200 hover:bg-red-50 text-sm flex items-center shadow-sm cursor-pointer" title="Hapus PKPT">
-                            <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
-                            Hapus
-                        </button>
-                    </form>
-                    @endcan
-                    <a href="{{ route('pkpt.index') }}" class="btn-secondary text-sm flex items-center shadow-sm">
-                        <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
-                        Kembali
-                    </a>
-                </div>
-            </div>
-        </div>
-    </div>
+    @php
+        $pkptStatusColor = match($pkpt->status) {
+            'draft' => 'badge-draft',
+            'pending_kspi', 'pending_direktur' => 'badge-pending',
+            'approved' => 'badge-approved',
+            'rejected' => 'badge-rejected',
+            default => 'badge-draft',
+        };
+    @endphp
+    <x-detail-header
+        :title="$pkpt->title"
+        :statusLabel="$pkpt->status_label"
+        :statusColor="$pkptStatusColor"
+        :backUrl="route('pkpt.index')"
+        :meta="[
+            ['label' => 'Tahun Periode', 'value' => $pkpt->period_year],
+            ['label' => 'Dibuat oleh', 'value' => $pkpt->creator->name ?? '-'],
+            ['label' => 'Tanggal', 'value' => $pkpt->created_at->format('d F Y')],
+        ]"
+    >
+        <x-slot:actions>
+            @can('pkpt.edit')
+                <a href="{{ route('pkpt.edit', $pkpt) }}" class="btn-secondary bg-white text-sm shadow-2xs">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                    <span>Edit</span>
+                </a>
+            @endcan
+            @can('pkpt.delete')
+                <form action="{{ route('pkpt.destroy', $pkpt) }}" method="POST" class="inline m-0 p-0" onsubmit="return confirm('Apakah Anda yakin ingin menghapus PKPT {{ addslashes($pkpt->title) }}? Data yang dihapus tidak dapat dikembalikan.')">
+                    @csrf
+                    @method('DELETE')
+                    <button type="submit" class="btn-secondary bg-white text-red-600 border-red-200 hover:bg-red-50 text-sm shadow-2xs cursor-pointer" title="Hapus PKPT">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                        <span>Hapus</span>
+                    </button>
+                </form>
+            @endcan
+        </x-slot:actions>
+    </x-detail-header>
 
     {{-- Dokumen PKPT Utama --}}
     <div class="card shadow-sm">
@@ -123,7 +121,7 @@
                         </div>
                     @endforeach
                 </div>
-            @elseif($pkpt->file_path && \Illuminate\Support\Facades\Storage::disk('public')->exists($pkpt->file_path))
+            @elseif($pkpt->file_path && \App\Support\DocumentStorage::exists($pkpt->file_path))
                 @php
                     $fileSizeFormatted = $pkpt->file_size ? number_format($pkpt->file_size / 1024, 1) . ' KB' : null;
                     $pkptExt = strtolower(pathinfo($pkpt->file_name ?? $pkpt->file_path, PATHINFO_EXTENSION)) ?: 'pdf';

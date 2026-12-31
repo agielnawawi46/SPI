@@ -92,6 +92,24 @@ class PkptLainnyaController extends Controller
         return redirect()->route('pkpt.lainnya.index')->with('success', 'Data Objek Audit (Lainnya) berhasil diperbarui.');
     }
 
+    public function viewFile(PkptItem $lainnya)
+    {
+        if (!DocumentStorage::exists($lainnya->attachment_path)) {
+            abort(404);
+        }
+
+        return DocumentStorage::responseInline($lainnya->attachment_path, basename($lainnya->attachment_path));
+    }
+
+    public function downloadFile(PkptItem $lainnya)
+    {
+        if (!DocumentStorage::exists($lainnya->attachment_path)) {
+            abort(404);
+        }
+
+        return DocumentStorage::download($lainnya->attachment_path, basename($lainnya->attachment_path));
+    }
+
     public function destroy(PkptItem $lainnya)
     {
         DocumentStorage::delete($lainnya->attachment_path);

@@ -13,73 +13,79 @@
 @section('content')
 <div class="space-y-6">
 
-    {{-- Header --}}
-    <div class="card">
-        <div class="card-header flex flex-col md:flex-row md:items-start justify-between gap-4">
-            <div>
-                <h2 class="card-title text-xl font-bold text-charcoal">{{ $document->title }}</h2>
-                <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-charcoal-muted mt-2">
-                    <span>Jenis: <strong class="text-charcoal">{{ $document->documentType?->name ?? '-' }}</strong></span>
-                    <span class="text-surface-300">•</span>
-                    <span>Dibuat oleh <strong class="text-charcoal">{{ $document->creator?->name ?? '-' }}</strong> pada {{ $document->created_at->format('d F Y') }}</span>
-                </div>
-            </div>
-            <div class="flex flex-col sm:flex-row items-center gap-3 flex-shrink-0">
-                <span class="badge {{ $document->status_color }}">{{ $document->status_label }}</span>
-                <div class="flex items-center gap-2">
-                    @if($document->documentType?->slug === 'st-qa' && $document->isDigitalFormWorkflow())
-                        <a href="{{ route('other-activities.qa.pdf', $document) }}" class="btn-primary text-sm bg-red-600 hover:bg-red-700 border-red-600 hover:border-red-700 text-white flex items-center shadow-sm" target="_blank">
-                            <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                            Export PDF
-                        </a>
-                    @endif
-                    @if($document->canBeEditedBy(Auth::user()))
-                        <a href="{{ route('other-activities.qa.edit', $document) }}" class="btn-secondary text-sm flex items-center shadow-sm">
-                            <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
-                            Edit
-                        </a>
-                    @endif
+    @php
+        $user = Auth::user();
+        $isStQaDigital = $document->documentType?->slug === 'st-qa' && $document->isDigitalFormWorkflow();
+        $canSubmitToKspi = $isStQaDigital
+            && in_array($document->status, ['draft','revised'])
+            && ($document->created_by === $user->id || $user->hasRole('admin'));
+    @endphp
 
-                    <a href="{{ route('other-activities.qa.index', ['type' => $document->documentType?->slug]) }}" class="btn-secondary text-sm flex items-center shadow-sm">
-                        <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
-                        Kembali
-                    </a>
-                </div>
-            </div>
-        </div>
-    </div>
+    {{-- Header --}}
+    <x-detail-header
+        :title="$document->title"
+        :statusLabel="$document->status_label"
+        :statusColor="$document->status_color"
+        :backUrl="route('other-activities.qa.index', ['type' => $document->documentType?->slug])"
+        :meta="[
+            ['label' => 'Jenis', 'value' => $document->documentType?->name ?? '-'],
+            ['label' => 'Dibuat oleh', 'value' => $document->creator?->name ?? '-'],
+            ['label' => 'Tanggal', 'value' => $document->created_at->format('d F Y')],
+        ]"
+    >
+        <x-slot:actions>
+            @if($isStQaDigital)
+                <a href="{{ route('other-activities.qa.pdf', $document) }}" class="btn-secondary bg-white text-red-700 border-red-200 hover:bg-red-50 text-sm shadow-2xs" target="_blank">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                    <span>Export PDF</span>
+                </a>
+            @endif
+            @if($document->canBeEditedBy($user))
+                <a href="{{ route('other-activities.qa.edit', $document) }}" class="btn-secondary bg-white text-sm shadow-2xs">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                    <span>Edit</span>
+                </a>
+            @endif
+        </x-slot:actions>
+
+        @if($canSubmitToKspi)
+            <x-slot:primary>
+                <span class="inline-flex items-center gap-1.5 text-xs font-medium text-amber-800 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-lg">
+                    <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+                    Belum diajukan ke KSPI
+                </span>
+                <form action="{{ route('approvals.submit', ['type' => 'document', 'id' => $document->id]) }}" method="POST" class="m-0">
+                    @csrf
+                    <button type="submit" class="btn-primary text-sm shadow-sm cursor-pointer" onclick="return confirm('Kirim dokumen ini ke KSPI untuk direview?')">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/></svg>
+                        <span>Kirim ke KSPI</span>
+                    </button>
+                </form>
+            </x-slot:primary>
+        @endif
+    </x-detail-header>
 
     {{-- Approval section for STQ (Digital Form Workflow - Opsi 2) --}}
-    @if($document->documentType?->slug === 'st-qa' && $document->isDigitalFormWorkflow())
+    @if($isStQaDigital)
     @php
         $pendingKspi = $document->approvals->where('approval_level', 1)->where('action', null)->first();
         $pendingDir  = $document->approvals->where('approval_level', 2)->where('action', null)->first();
-        $user = Auth::user();
+        $hasTopSections = $document->approvals->isNotEmpty()
+            || in_array($document->status, [
+                \App\Models\Document::STATUS_PENDING_KSPI,
+                \App\Models\Document::STATUS_PENDING_DIREKTUR,
+                \App\Models\Document::STATUS_READY_FOR_SIGNATURE,
+                \App\Models\Document::STATUS_PENDING_SIGNED_VERIFICATION,
+                \App\Models\Document::STATUS_APPROVED,
+            ]);
     @endphp
 
-    @include('partials.signed-document-panel', ['document' => $document, 'pdfRoute' => route('other-activities.qa.pdf', $document)])
+    {{-- CARD 2: Persetujuan & Dokumen Resmi Digital ST QA --}}
+    <div class="card overflow-hidden {{ $document->status === \App\Models\Document::STATUS_APPROVED ? 'border-emerald-200' : '' }} print:border-0 print:shadow-none">
+        @include('partials.signed-document-panel', ['document' => $document, 'pdfRoute' => route('other-activities.qa.pdf', $document), 'embedded' => true])
 
-    @if(in_array($document->status, ['draft','revised']) && ($document->created_by === $user->id || $user->hasRole('admin')))
-    <div class="card border-l-4 border-l-amber-400">
-        <div class="card-body p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-            <div>
-                <h3 class="font-semibold text-charcoal">Kirim untuk Direview</h3>
-                <p class="text-sm text-charcoal-muted mt-1">Dokumen ini belum diajukan. Kirim ke KSPI untuk direview substansinya sebelum cetak TTD basah.</p>
-            </div>
-            <form action="{{ route('approvals.submit', ['type' => 'document', 'id' => $document->id]) }}" method="POST" class="flex-shrink-0">
-                @csrf
-                <button type="submit" class="btn-primary text-sm" onclick="return confirm('Kirim dokumen ini ke KSPI untuk direview?')">
-                    <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/></svg>
-                    Kirim ke KSPI
-                </button>
-            </form>
-        </div>
-    </div>
-    @endif
-
-    @if($document->status === 'pending_kspi' && $user->hasRole('kspi') && $pendingKspi)
-    <div class="card border-l-4 border-l-blue-400">
-        <div class="card-body p-5">
+        @if($document->status === 'pending_kspi' && $user->hasRole('kspi') && $pendingKspi)
+        <div class="p-5 bg-blue-50/20 border-t border-surface-200 print:hidden">
             <h3 class="font-semibold text-charcoal mb-1">Tindakan Review Substansi KSPI</h3>
             <p class="text-sm text-charcoal-muted mb-4">Periksa isi ST QA sebelum dilanjutkan ke Direktur.</p>
             <form action="{{ route('approvals.action', $pendingKspi) }}" method="POST" class="space-y-3">
@@ -96,12 +102,10 @@
                 </div>
             </form>
         </div>
-    </div>
-    @endif
+        @endif
 
-    @if($document->status === 'pending_direktur' && $user->hasRole('direktur') && $pendingDir)
-    <div class="card border-l-4 border-l-purple-400">
-        <div class="card-body p-5">
+        @if($document->status === 'pending_direktur' && $user->hasRole('direktur') && $pendingDir)
+        <div class="p-5 bg-purple-50/20 border-t border-surface-200 print:hidden">
             <h3 class="font-semibold text-charcoal mb-1">Persetujuan Substansi Direktur (Siap Cetak)</h3>
             <p class="text-sm text-charcoal-muted mb-4">Dokumen telah disetujui KSPI. Setujui substansi agar dokumen siap dicetak dan ditandatangani basah.</p>
             <form action="{{ route('approvals.action', $pendingDir) }}" method="POST" class="space-y-3">
@@ -118,16 +122,19 @@
                 </div>
             </form>
         </div>
-    </div>
-    @endif
+        @endif
 
-    {{-- STQ Document Preview --}}
-    <div class="space-y-4">
-        <div class="max-w-[210mm] mx-auto">
-            <h4 class="text-sm font-bold text-charcoal">Dokumen Resmi Digital Sistem</h4>
-            <p class="text-xs text-charcoal-muted">Lembar formulir standar yang diterbitkan dan diverifikasi melalui sistem.</p>
+        {{-- STQ Document Preview Embedded Inside Card 2 --}}
+        <div class="px-5 py-3.5 bg-surface-50/80 border-b border-surface-200 flex flex-wrap items-center justify-between gap-2 print:hidden {{ $hasTopSections ? 'border-t' : '' }}">
+            <div>
+                <h4 class="text-sm font-bold text-charcoal">Dokumen Resmi Digital Sistem</h4>
+                <p class="text-xs text-charcoal-muted">Lembar formulir standar yang diterbitkan dan diverifikasi melalui sistem.</p>
+            </div>
+            <span class="badge badge-draft">Pratinjau A4</span>
         </div>
-        @include('assurance.partials.a4-preview')
+        <div class="p-4 sm:p-6 bg-surface-100/75 overflow-x-auto print:p-0 print:bg-transparent [&_.a4-page-wrapper:last-child]:mb-0">
+            @include('assurance.partials.a4-preview')
+        </div>
     </div>
     @endif
 
@@ -166,16 +173,12 @@
                                     </div>
                                 </div>
                                 <div class="flex items-center gap-1.5 flex-shrink-0 self-end sm:self-center">
-                                    @if($attachment->pdf_path)
-                                        <a href="{{ Storage::url($attachment->pdf_path) }}" target="_blank" class="btn-icon bg-primary-500 text-white hover:bg-primary-400 hover:opacity-90 shadow-sm transition-all" title="Lihat Dokumen">
-                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
-                                        </a>
-                                    @elseif(in_array($ext, ['pdf', 'png', 'jpg', 'jpeg']))
-                                        <a href="{{ Storage::url($attachment->file_path) }}" target="_blank" class="btn-icon bg-primary-500 text-white hover:bg-primary-400 hover:opacity-90 shadow-sm transition-all" title="Lihat Dokumen">
+                                    @if($attachment->pdf_path || in_array($ext, ['pdf', 'png', 'jpg', 'jpeg']))
+                                        <a href="{{ route('attachments.view', $attachment->id) }}" target="_blank" class="btn-icon bg-primary-500 text-white hover:bg-primary-400 hover:opacity-90 shadow-sm transition-all" title="Lihat Dokumen">
                                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
                                         </a>
                                     @endif
-                                    <a href="{{ Storage::url($attachment->file_path) }}" download target="_blank" class="btn-icon bg-emerald-600 text-white hover:bg-emerald-500 hover:opacity-90 shadow-sm transition-all" title="Unduh Dokumen">
+                                    <a href="{{ route('attachments.download', $attachment->id) }}" class="btn-icon bg-emerald-600 text-white hover:bg-emerald-500 hover:opacity-90 shadow-sm transition-all" title="Unduh Dokumen">
                                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
                                     </a>
                                 </div>
